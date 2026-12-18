@@ -8,7 +8,7 @@ extends Node2D
 ## close the care bar. In click-through mode only the book takes clicks;
 ## clicking it switches back. With `-- --debug` (or `--m0-panel`) the
 ## right mouse button on the ground shows the diagnostics panel, and
-## `-- --journal` opens the Journal at start without taking focus (testing).
+## `-- --journal` opens the Journal at start (testing).
 ##
 ## This is a view: it reads State and calls State methods, never the reverse.
 
@@ -71,7 +71,6 @@ func _ready() -> void:
 	_rebuild_views()
 	_layout()
 	if WindowManager.options.has("journal"):
-		_journal.unfocusable = true
 		_toggle_journal.call_deferred("", true)
 
 
@@ -265,7 +264,7 @@ func _on_care_button(action: StringName) -> void:
 
 func _toggle_journal(creature_id: String, keep_open: bool = false) -> void:
 	if _journal.visible and not keep_open:
-		_journal.hide()
+		_journal.close()
 	else:
 		_journal.open(WindowManager.ui_scale, creature_id)
 

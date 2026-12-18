@@ -182,6 +182,7 @@ Where the design left a number or a detail open, this is what M1 uses. All of it
 | 10 | The helper | Plain C against Godot's own `gdextension_interface.h`: no godot-cpp, no scons, nothing downloaded. It's built by `tools/build_native.sh` and isn't in git. Without it the game still runs, just without the window fixes |
 | 11 | Random numbers | The 64-bit RNG state is saved as a string, because JSON numbers are doubles and would round it |
 | 12 | Journal and the keyboard | From your hands-on check: the name is plain text with a **Rename** button. The text field only exists while you rename: Enter saves, Escape cancels, and switching away or closing the Journal saves what you typed. The Journal's buttons ignore the keyboard, so stray typing never feeds, pets or renames |
+| 13 | The Journal never takes focus | Also from your check: opening the Journal took your keyboard focus. Now the helper gives every window of the game "no keyboard focus" before it appears, so opening the Journal and clicking its buttons leave your typing where it was. Only renaming needs the keyboard. GNOME Wayland won't move focus to an X11 window on request while a Wayland app has it (tested), but a click does. So the Journal accepts focus only while the pointer is over **Rename** and while the name field is open |
 
 ### Checked automatically
 | Check | Result |
@@ -193,6 +194,7 @@ Where the design left a number or a detail open, this is what M1 uses. All of it
 | Nothing changes while closed | ✅ A save made "three days ago" loads unchanged. Live: closed at 4439 s of play, reopened at 4439 s |
 | A broken save.json | ✅ The newest backup loads, and the Journal says so |
 | Helper on the live strip | ✅ Every workspace, no dock or Alt-Tab, input hint False |
+| Journal opening | ✅ The helper marks it "no keyboard focus" before it appears, and the focused window stays the same while it's open and after it closes |
 | `kill` (SIGTERM) | ✅ Saves, then exits with code 0 within 1 s. Before the fix, up to 60 s of play was lost |
 | CPU at idle (12 fps), measured side by side, twice each | Empty Godot window 4.4%, M1 strip **5.0%** (+0.6, budget +1.5) |
 
@@ -202,7 +204,7 @@ Where the design left a number or a detail open, this is what M1 uses. All of it
 | 1 | The egg wobbles in the nest when it's ready; clicking it hatches a dragon with a name | ✅ Bramble hatched |
 | 2 | Clicking the dragon shows a heart and the care bar; feeding plays a little hop | ✅ No problems noticed |
 | 3 | Typing elsewhere isn't interrupted by clicking on the strip | ✅ No problems noticed |
-| 4 | The book opens the Journal; renaming there shows on the strip when you hover the dragon | ❌ The Journal's always-open name field caught your typing. Fixed with a Rename button (rule 12); to re-check |
+| 4 | The book opens the Journal; renaming there shows on the strip when you hover the dragon | ❌ The always-open name field caught your typing; with the Rename button, opening the Journal still took focus. Both fixed (rules 12 and 13); to re-check |
 | 5 | The dragon grows Baby → Child → Teen → Adult in about 10 min at 60× (if you keep it fed) | Not reached yet: your runs got Bramble to Child (the automatic test covers the full growth) |
 | 6 | **Quit game** in the Journal, then start again: everything is where you left it | ✅ Three restarts; the save shows growth and the play clock carrying on exactly, and the backups rotating |
 | 7 | The strip is on every workspace and not in the dock or Alt-Tab, without `m0_try.sh` | ✅ No problems noticed |

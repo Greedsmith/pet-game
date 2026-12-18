@@ -5,10 +5,14 @@ extends Window
 ## hatch and rename from here too. Closing it only hides it. Hidden, it does
 ## no work (M0 lesson).
 ##
-## Keyboard: nothing here takes keys except the name field, and that only
-## exists while you rename (press Rename; Enter saves, Escape cancels;
-## switching away or closing the Journal saves). The buttons ignore the
-## keyboard, so typing meant for another window never feeds, pets or renames.
+## Keyboard: with the Linux helper the Journal never takes keyboard focus, so
+## you keep typing wherever you were, even while clicking its buttons. The one
+## exception is renaming: while the pointer is over Rename the window accepts
+## focus, so that click moves it and you can type at once (GNOME won't move
+## focus on request, only on a click). Enter saves, Escape cancels, switching
+## away or closing the Journal saves; then the Journal stops accepting focus.
+## Without the helper it behaves like any window. Its buttons ignore the
+## keyboard either way.
 
 const TITLE: String = "Keeper's Journal"
 const BASE_SIZE := Vector2i(400, 380)
@@ -40,7 +44,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	close_requested.connect(hide)
+	close_requested.connect(close)
 	visibility_changed.connect(_on_visibility_changed)
 	# Switching to another window ends a rename (keeping what was typed), so
 	# coming back never finds a text field waiting for keys.
@@ -107,12 +111,43 @@ func open(ui_scale: int, focus_creature: String = "") -> void:
 		size = BASE_SIZE * _ui_scale
 		var usable := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
 		position = usable.position + (usable.size - size) / 2
+		# Godot makes a window that is unfocusable from the start unmanaged (no
+		# title bar), so it opens focusable and the helper takes focus away.
+		unfocusable = false
 		show()
-	if not unfocusable:
+		_keep_keyboard_away()
+	elif not WindowManager.set_ui_focus(self, WindowManager.UiFocus.RAISE):
 		grab_focus()
 	if focus_creature != "" and _cards.has(focus_creature):
 		var card: Control = _cards[focus_creature]["card"]
 		_scroll.ensure_control_visible.call_deferred(card)
+
+
+## Hides the Journal (Godot destroys its OS window until it opens again).
+func close() -> void:
+	_close_renames()
+	unfocusable = false
+	hide()
+
+
+## Keyboard focus stays where you were typing. With the helper, Godot's own
+## "focus on click" is switched off too (the runtime unfocusable flag).
+func _keep_keyboard_away() -> void:
+	if WindowManager.set_ui_focus(self, WindowManager.UiFocus.NONE):
+		unfocusable = true
+
+
+## The next click may focus this window (the pointer is over Rename).
+func _accept_keyboard_from_click() -> void:
+	if WindowManager.set_ui_focus(self, WindowManager.UiFocus.ALLOW):
+		unfocusable = false
+
+
+func _is_renaming() -> bool:
+	for id: String in _cards:
+		if (_cards[id]["edit"] as Control).visible:
+			return true
+	return false
 
 
 func _on_visibility_changed() -> void:
@@ -196,6 +231,10 @@ func _add_card(id: String) -> void:
 	name_label.add_theme_font_size_override("font_size", 16)
 	top.add_child(name_label)
 	var rename := _button("Rename", func() -> void: _start_rename(id))
+	rename.mouse_entered.connect(_accept_keyboard_from_click)
+	rename.mouse_exited.connect(func() -> void:
+		if not _is_renaming():
+			_keep_keyboard_away())
 	top.add_child(rename)
 	var name_edit := LineEdit.new()
 	name_edit.visible = false
@@ -336,6 +375,12 @@ func _start_rename(id: String) -> void:
 	_set_renaming(card, true)
 	var edit: LineEdit = card["edit"]
 	edit.text = c.name
+	# Typing needs the keyboard. The click on Rename normally brought it (see
+	# _accept_keyboard_from_click); asking as well covers other window
+	# managers, and the window keeps accepting clicks while the field is open.
+	unfocusable = false
+	if not WindowManager.set_ui_focus(self, WindowManager.UiFocus.TAKE):
+		grab_focus()
 	edit.grab_focus()
 	edit.edit()
 	edit.select_all()
@@ -355,6 +400,8 @@ func _finish_rename(id: String, keep: bool) -> void:
 	edit.release_focus()
 	_set_renaming(card, false)
 	_refresh_card(id)
+	if visible:
+		_keep_keyboard_away()
 
 
 func _close_renames() -> void:

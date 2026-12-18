@@ -42,8 +42,14 @@ const PASSTHROUGH_MARGIN: float = 1.0
 ## polygon change as costly (~4% of a core at 10 changes a second), so the
 ## polygon should only change when a creature crosses a grid line.
 const PASSTHROUGH_GRID: float = 8.0
+const X11_HELPER_META: StringName = &"mythos_x11"
 ## --m0-screenshot=PATH --shot-every=S saves PATH_001.png.. up to this many.
 const MAX_SHOTS: int = 60
+## Keyboard focus requests for the game's other windows (the Journal), sent
+## through the Linux helper (native/src/mythos_x11.c). GNOME Wayland refuses
+## TAKE while a Wayland app has focus; ALLOW (focus comes with the next click)
+## is what works there, set while the pointer is over something to type into.
+enum UiFocus { NONE = 0, TAKE = 1, RAISE = 2, ALLOW = 3 }
 
 var enabled: bool = false
 var windowed: bool = false
@@ -66,6 +72,8 @@ var guard_restores: int = 0
 
 var _physical_polygon: PackedVector2Array = PackedVector2Array()
 var _mouse_inside: bool = false
+## The helper's Callable(x11_window_id, mode) -> bool; invalid without it.
+var _x11_helper: Callable = Callable()
 var _ui_window_open: bool = false
 var _reassert_timer: float = 0.0
 var _relayout_timer: float = 0.0
@@ -76,6 +84,8 @@ var _screen_signature: String = ""
 
 func _ready() -> void:
 	options = CmdArgs.parse(OS.get_cmdline_user_args())
+	if Engine.has_meta(X11_HELPER_META):
+		_x11_helper = Engine.get_meta(X11_HELPER_META)
 	enabled = DisplayServer.get_name() != "headless"
 	if not enabled:
 		set_process(false)
@@ -194,6 +204,23 @@ func is_focusable() -> bool:
 ## leaving it when the pointer moves onto a click-through part).
 func is_mouse_inside() -> bool:
 	return _mouse_inside
+
+
+## True when the Linux helper is loaded: then the game's windows never take
+## keyboard focus unless asked (set_ui_focus).
+func has_window_helper() -> bool:
+	return _x11_helper.is_valid()
+
+
+## Asks the window manager, through the helper, to keep keyboard focus away
+## from `window` (NONE), to give it focus now (TAKE), to raise it without
+## focus (RAISE), or to let the next click focus it (ALLOW). False if there's
+## no helper or the window isn't open.
+func set_ui_focus(window: Window, mode: UiFocus) -> bool:
+	if not _x11_helper.is_valid() or window.get_window_id() == DisplayServer.INVALID_WINDOW_ID:
+		return false
+	var native_id := DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE, window.get_window_id())
+	return bool(_x11_helper.call(native_id, int(mode)))
 
 
 ## A UI window (the Journal) runs at the active frame rate while it's open.

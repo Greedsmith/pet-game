@@ -24,7 +24,7 @@ A cozy desktop-pet idle game made in Godot. A small sanctuary of mythological cr
 ```bash
 tools/build_native.sh
 ```
-This builds a small C library (`native/src/mythos_x11.c`) with gcc. It fixes three things Godot can't do for the strip on X11: it shows on every workspace, stays out of the dock and Alt-Tab, and never takes keyboard focus. It also makes a logout or `kill` save before quitting. Nothing is downloaded: the GDExtension header comes from the Godot binary. The library isn't in git, and the game runs without it (minus those fixes).
+This builds a small C library (`native/src/mythos_x11.c`) with gcc. It fixes things Godot can't do on X11: the strip shows on every workspace and stays out of the dock and Alt-Tab, and no window of the game takes your keyboard focus (the Journal only does when you click Rename). It also makes a logout or `kill` save before quitting. Nothing is downloaded: the GDExtension header comes from the Godot binary. The library isn't in git, and the game runs without it (minus those fixes).
 
 ## Play
 ```bash
