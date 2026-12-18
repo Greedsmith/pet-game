@@ -23,7 +23,7 @@
 ### 2.1 Project settings to apply in M0
 | Setting | Value | Purpose |
 |---|---|---|
-| `rendering/renderer/rendering_method` | `gl_compatibility` | Lightweight renderer (decided in M0) |
+| `rendering/renderer/rendering_method` | `gl_compatibility` | Lightweight renderer (confirmed in M0: same CPU as Forward+, ~35 MB less memory) |
 | `display/display_server/driver.linuxbsd` | `x11` | Use XWayland on Wayland sessions |
 | `display/window/size/borderless` | `true` | No title bar |
 | `display/window/size/always_on_top` | `true` | Stays over other apps |
@@ -33,7 +33,8 @@
 | `display/window/stretch/mode` / `aspect` | `canvas_items` / `expand` (already set) | The strip width adapts to the monitor |
 | `display/window/stretch/scale_mode` | `integer` | Crisp pixel art at 2× or 3× |
 | `rendering/textures/canvas_textures/default_texture_filter` | `Nearest` | Pixel art |
-| `application/run/max_fps` | `30` (changed at runtime, §7.6) | Low CPU use |
+| `application/run/max_fps` | `12` (changed at runtime, §7.6) | Low CPU use |
+| `audio/driver/driver` | `Dummy` until the game has sound | Godot's audio thread costs ~2% of a core even when silent (M0) |
 | `application/config/use_custom_user_dir` + `custom_user_dir_name` | `true` / `mythos-nest` | Saves go to `~/.local/share/mythos-nest/` |
 | `debug/gdscript/warnings/untyped_declaration` | `2` (error) | Matches your other project |
 | `physics/3d/physics_engine` | Remove the Jolt line (no 3D) | Less to load |
@@ -556,14 +557,14 @@ Every timer compares against `SimClock.sim_seconds`, so nothing can move while t
 ### 7.2 Click-through (mouse passthrough)
 - `DisplayServer.window_set_mouse_passthrough(polygon)` takes **one** polygon: the area that **receives** clicks. Everything outside it passes through to the apps underneath.
 - We build a **skyline polygon**: the ground band, plus a raised rectangle over every creature, item and open HUD element, all traced as one outline. Flyers in the sky band get a thin column down to the ground band so the shape stays a single polygon.
-- It's rebuilt about **10 times a second** from the hitboxes (cheap), and only sent to the OS when it actually changed.
+- It's rebuilt **4 times a second** from the hitboxes, with every block snapped outwards to an **8 art px grid**, and only sent to the OS when it changed. M0 found each change costly (about 4% of a core at 10 changes a second), so a walking creature should only change it when it crosses a grid line.
 - **Click-through mode** (toggled from the menu): the polygon shrinks to a small handle in one corner, so the whole strip is decoration until you click the handle.
 - **Windows caveat:** there, the passthrough region also *clips drawing*; anything outside it isn't drawn. The skyline already covers every visible sprite, but particles can get cut off, so the polygon gets a small margin.
 
 ### 7.3 Always-on-top and focus
 - `WINDOW_FLAG_ALWAYS_ON_TOP` is set at startup. Some users report it gets lost after clicks ([Godot forum](https://forum.godotengine.org/t/how-can-i-click-through-the-screen-while-keeping-a-transparent-screen/64195)), so `WindowManager` **sets it again** on focus changes and every 30 s.
 - **Evaluate `WINDOW_FLAG_NO_FOCUS` in M0:** clicking a creature shouldn't steal keyboard focus from your editor. Typing (names, search) happens in the Journal window, which focuses normally.
-- Hiding the strip from the taskbar and Alt-Tab isn't exposed by Godot. M0 checks how it behaves; a small GDExtension is a Later option if it bothers you.
+- **Workspaces, dock and Alt-Tab (M0 finding):** on a single GNOME screen the strip stays on one workspace, and as a normal window it shows in the dock and Alt-Tab. GNOME accepts `_NET_WM_STATE_STICKY` (every workspace) and `_NET_WM_STATE_SKIP_TASKBAR` / `SKIP_PAGER`, but Godot can't send them. A small **Linux/X11 GDExtension** does this in M1 (plus the "doesn't take input" hint if needed); until then `tools/m0_try.sh` applies them from outside.
 
 ### 7.4 Linux: X11 vs. Wayland (you're on GNOME Wayland)
 | Feature | Native Wayland | X11 / XWayland |
@@ -586,7 +587,7 @@ Every timer compares against `SimClock.sim_seconds`, so nothing can move while t
 | Situation | `Engine.max_fps` | Notes |
 |---|---|---|
 | Visible, mouse over the strip or the Journal open | 30 | Smooth interaction |
-| Visible, idle | 20 | Pixel art animates at 6–12 fps anyway |
+| Visible, idle | 12 | Pixel art animates at 6–12 fps anyway. M0: 4.4% of a core vs. 5.5% at 20 |
 | Unfocused for more than 5 minutes with nothing happening | 10 | |
 | Minimised or hidden | 5 | The strip's root `visible = false`; the sim keeps running through SimClock |
 
@@ -705,14 +706,14 @@ Failing content can't ship by accident.
 ## 12. Performance budget
 | Metric | Target (idle, strip visible, 12 creatures) |
 |---|---|
-| CPU | **< 2% of one core** on average (sim at 1 Hz, render at 20 fps) |
-| RAM | < 150 MB |
+| CPU | **At most 1.5 points above an empty Godot window** of the same size (M0: an empty window costs 3–5% of one core on X11, so the original "< 2%" isn't reachable). M0 result: 4.4% at the 12 fps idle cap |
+| RAM | < 150 MB proportional (PSS); M0: 126 MB, of which 54 MB is the game's own |
 | VRAM | < 100 MB |
 | Startup to strip visible | < 2 s |
 | Save | < 50 ms, off the frame where possible |
 | Draw calls | < 60 |
 
-M0 measures the baseline (an empty transparent window) on your machine; M2 and M6 check against these targets.
+M0 measured the baseline on your machine (DECISIONS.md, "M0"); M2 and M6 check against these targets with `tools/m0_measure.sh`. Two M0 lessons: hidden UI must not query the window system, and the click polygon must only change when something crosses its 8 px grid.
 
 ---
 

@@ -89,3 +89,67 @@ These are in [docs/questions.md](docs/questions.md) (F1–F6). F5 is answered; f
 - **F4:** Sacred plants follow the same sensitive and mythology settings as creatures.
 - **F5 (answered 2026-12-18):** All 25 species that could only be bred now also come as a rare visitor or a rare Peddler egg, at lower odds than breeding (about 3× as long on average; game design §11.1, "Rare routes").
 - **F6:** Time keeps running while the game is minimised (it's still open), but not while the computer is asleep.
+
+## M0: strip window test (2026-12-18)
+
+**Machine:** Ubuntu with GNOME Shell 50.1 on Wayland; Intel Arc (Meteor Lake) graphics, Mesa 26.2; one 2880×1800 laptop screen at 200%, with XWayland native scaling on; 22 CPU threads. Godot 4.7.2.
+**How it was measured:** `tools/m0_measure.sh` launched the strip once per driver and renderer. Window facts were read back from the X server (`xprop`, `xwininfo`, `tools/m0_x11_probe.py`). CPU came from `/proc` over 10 s, after 9 s of warm-up. Numbers are % of **one** core.
+
+### What works (checked automatically)
+| Check | Result |
+|---|---|
+| Placement | ✅ Asked for 0,1480 at 2880×320; got exactly that. The usable area leaves out the 64 px top bar. The dock doesn't reserve space at the bottom, so the strip sits on the screen edge |
+| Pixel scale | ✅ X11 reports screen scale 1.0 but 242 DPI, so the strip picks 4 physical px per art px (2× art on a 200% screen). Because of XWayland native scaling, it's crisp, not blurry |
+| Transparency, borderless | ✅ With both renderers |
+| Always on top | ✅ The window is marked `_NET_WM_STATE_ABOVE` (you still need to check it in use, below) |
+| Click-through | ✅ The click region the X server holds matches the plan: empty sky passes clicks through; the ground band, creatures and the egg handle take them |
+
+### What needs fixing
+| Issue | Finding | Decision |
+|---|---|---|
+| **Workspaces** | GNOME keeps windows on one workspace (`workspaces-only-on-primary`), so switching workspaces leaves the strip behind | GNOME accepts a request to show it on every workspace (`_NET_WM_STATE_STICKY`), but Godot can't send one. **Add a small Linux/X11 helper** (a GDExtension, in M1), and **apply it from `tools/m0_try.sh`** until then |
+| **Dock and Alt-Tab** | The strip is a normal window, so it shows in the dock and Alt-Tab | GNOME accepts `_NET_WM_STATE_SKIP_TASKBAR` and `SKIP_PAGER`; the same helper sends them |
+| **Keyboard focus** | Godot reports its no-focus flag as set, but doesn't set the X11 "doesn't take input" hint, and GNOME **gave the strip focus when it opened** | The helper sets the hint too. Check by hand whether clicking a creature also takes focus (below) |
+| **Native Wayland** | Runs and draws, but GNOME ignores the requested position, and nothing can keep it on top | Keep **pinning X11** (decided in planning; now confirmed) |
+
+### CPU and memory
+| Configuration (strip idle, 20 fps unless noted) | Godot CPU |
+|---|---|
+| First version: audio on, hidden panel polling the window, click region sent ~10×/s | 11–12% |
+| Silent audio driver | −2 points (Godot mixes silence non-stop) |
+| Hidden M0 panel no longer asking the window system for its state | −3.5 points |
+| Click region snapped to an 8 art px grid, rebuilt 4×/s, sent only when changed | −1 point (it was ~4 points at 10 updates a second) |
+| **Final, 20 fps** | **5.5%** |
+| **Final, 12 fps (new idle default)** | **4.4%** |
+| An *empty* Godot window of the same size, 20 fps | 5.1% |
+| An empty Godot window, 1 fps | 3.0% (Godot's X11 input thread checks for events 100×/s) |
+| Native Wayland, 20 fps (unusable for the strip; for comparison) | 5.2% |
+| GNOME Shell + XWayland, with vs. without the strip | no measurable difference (their idle use varies 15–20% from run to run) |
+
+| Renderer | Memory, proportional (PSS) | Godot's own memory | CPU |
+|---|---|---|---|
+| **Compatibility** | **126 MB** | **54 MB** | ~same |
+| Forward+ | 165 MB | 89 MB | ~same |
+
+RSS reads 181 MB for Compatibility, but that counts shared graphics-driver libraries in full.
+
+### Decisions
+1. **Renderer: Compatibility** (Q64). Same CPU, about 35 MB less memory.
+2. **Display server: X11 through XWayland**, as planned.
+3. **CPU budget revised.** "< 2% of one core" isn't reachable with Godot on X11: an empty Godot window already uses 3–5%. **New target: at most 1.5 points above an empty Godot window of the same size.** Today it's +0.4 at 20 fps, and 4.4% in absolute terms at the 12 fps idle cap (about 0.2% of this laptop's whole CPU).
+4. **Idle frame cap 12** (was 20), 30 while the mouse is over the strip.
+5. **Audio driver set to Dummy** until the game has sound. When sound is added (sounds are off by default), audio only starts when you switch it on.
+6. **The click region is snapped to an 8 art px grid** and only sent when it changes.
+7. **Anything hidden must not poll the window system.** `WindowManager.report()` is a round trip to the X server.
+8. **A Linux/X11 helper (GDExtension) is needed** for: all workspaces, staying out of the dock and Alt-Tab, and (if the hand check shows it) not taking focus. It's planned for M1.
+
+### Your hands-on checks (still to do)
+Run `tools/m0_try.sh`, then check:
+1. **Stays on top:** click and maximise other windows (Files, a browser). The strip stays visible above them.
+2. **Click-through:** clicking the empty area above the grass reaches the window behind it. Clicking the grass or a creature doesn't.
+3. **Focus:** type in an editor, click a creature, keep typing. The text should still go to the editor.
+4. **Workspaces:** switch workspace (Super+Page Down). The strip comes along.
+5. **Dock and Alt-Tab:** the strip doesn't appear in either.
+6. **Sharpness:** the pixels look crisp, not blurry.
+7. **Panel:** click the egg. In **Click-through** mode only the egg takes clicks; clicking it again switches back.
+8. **Fullscreen:** with a fullscreen video, note whether the strip covers it (either answer is fine; it'll become a setting).

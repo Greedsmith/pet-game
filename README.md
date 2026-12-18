@@ -2,7 +2,7 @@
 
 A cozy desktop-pet idle game made in Godot. A small sanctuary of mythological creatures lives in a strip along the bottom of your screen while you work. You hatch eggs, raise each creature from egg to elder, grow mythic plants, and (if you like) breed lineages with rare elements, aspects and colors. When you close the game, everything pauses until you're back.
 
-**Status:** planning is done; no game code yet. The next step is milestone M0, a test of the always-on-top, click-through strip window.
+**Status:** milestone **M0** (the strip-window test) is built: a transparent, always-on-top, click-through strip with placeholder creatures and a diagnostics panel. Results are in [DECISIONS.md](DECISIONS.md). No game systems yet; M1 is next.
 
 ## Docs
 - [Game design](docs/game-design.md): pillars, creature roster, life stages, variants, breeding, garden, roadmap
@@ -19,5 +19,23 @@ A cozy desktop-pet idle game made in Godot. A small sanctuary of mythological cr
 ../Godot_v4.7.2-stable_linux.x86_64 --path . -e
 ```
 
+## Run the strip
+```bash
+tools/m0_try.sh
+```
+This starts the strip along the bottom of your primary monitor. It also applies the two Linux window fixes Godot can't do yet: showing on every workspace, and staying out of the dock and Alt-Tab. Left-click the egg (bottom left), or right-click the ground, for the M0 panel with **Quit**.
+
+Game options go after `--`, for example `../Godot_v4.7.2-stable_linux.x86_64 --path . -- --scale=3 --width=0.5`. They're listed at the top of `autoloads/WindowManager.gd`.
+
+## Tests and measurements
+```bash
+tools/run_tests.sh
+```
+```bash
+tools/m0_measure.sh 30
+```
+`run_tests.sh` runs the headless test suites; add `--only=<text>` to run some of them. `m0_measure.sh` opens the strip once per display driver and renderer, then reports window facts, CPU and memory.
+
 ## Autoload order
-Not set up yet. Once the first autoloads exist, their registration order is documented here and nowhere else (see technical design §6).
+This list is the single source of truth (technical design §6); `tests/suites/test_00_skeleton.gd` checks it.
+1. `WindowManager`
