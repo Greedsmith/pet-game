@@ -1,9 +1,14 @@
 class_name JournalWindow
 extends Window
-## The Keeper's Journal (minimal M1 version): a normal OS window, so it can
-## take keyboard focus for renaming. Shows the incubator and every creature
-## with its stage, growth and needs; feed, pet and hatch from here too.
-## Closing it only hides it. Hidden, it does no work (M0 lesson).
+## The Keeper's Journal (minimal M1 version): a normal OS window. Shows the
+## incubator and every creature with its stage, growth and needs; feed, pet,
+## hatch and rename from here too. Closing it only hides it. Hidden, it does
+## no work (M0 lesson).
+##
+## Keyboard: nothing here takes keys except the name field, and that only
+## exists while you rename (press Rename; Enter saves, Escape cancels;
+## switching away or closing the Journal saves). The buttons ignore the
+## keyboard, so typing meant for another window never feeds, pets or renames.
 
 const TITLE: String = "Keeper's Journal"
 const BASE_SIZE := Vector2i(400, 380)
@@ -37,6 +42,9 @@ func _init() -> void:
 func _ready() -> void:
 	close_requested.connect(hide)
 	visibility_changed.connect(_on_visibility_changed)
+	# Switching to another window ends a rename (keeping what was typed), so
+	# coming back never finds a text field waiting for keys.
+	focus_exited.connect(_close_renames)
 	theme = _make_theme()
 	var background := PanelContainer.new()
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -77,10 +85,8 @@ func _ready() -> void:
 	_save_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_save_label.add_theme_font_size_override("font_size", 11)
 	footer.add_child(_save_label)
-	var quit := Button.new()
-	quit.text = "Quit game"
+	var quit := _button("Quit game", SaveManager.quit_game)
 	quit.tooltip_text = "Saves and closes Mytho's Nest. Nothing happens while it's closed."
-	quit.pressed.connect(SaveManager.quit_game)
 	footer.add_child(quit)
 	SaveManager.saved.connect(func(_p: String) -> void: _last_save_text = "Saved at %s" % Time.get_time_string_from_system().left(5))
 	CreatureState.creature_added.connect(func(_id: String) -> void: _rebuild())
@@ -107,12 +113,12 @@ func open(ui_scale: int, focus_creature: String = "") -> void:
 	if focus_creature != "" and _cards.has(focus_creature):
 		var card: Control = _cards[focus_creature]["card"]
 		_scroll.ensure_control_visible.call_deferred(card)
-		var name_edit: LineEdit = _cards[focus_creature]["name"]
-		name_edit.grab_focus.call_deferred()
 
 
 func _on_visibility_changed() -> void:
 	set_process(visible)
+	if not visible:
+		_close_renames()
 	WindowManager.set_ui_window_open(visible)
 	if visible:
 		_refresh()
@@ -164,9 +170,7 @@ func _add_egg_row(id: String) -> void:
 	var status := Label.new()
 	status.custom_minimum_size.x = 110
 	row.add_child(status)
-	var hatch := Button.new()
-	hatch.text = "Hatch"
-	hatch.pressed.connect(func() -> void: EggState.hatch(id))
+	var hatch := _button("Hatch", func() -> void: EggState.hatch(id))
 	row.add_child(hatch)
 	_egg_box.add_child(row)
 	_egg_rows[id] = {"bar": bar, "status": status, "hatch": hatch}
@@ -186,14 +190,29 @@ func _add_card(id: String) -> void:
 	card.add_child(column)
 	var top := HBoxContainer.new()
 	column.add_child(top)
+	top.add_theme_constant_override("separation", 6)
+	var name_label := Label.new()
+	name_label.text = c.name
+	name_label.add_theme_font_size_override("font_size", 16)
+	top.add_child(name_label)
+	var rename := _button("Rename", func() -> void: _start_rename(id))
+	top.add_child(rename)
 	var name_edit := LineEdit.new()
-	name_edit.text = c.name
+	name_edit.visible = false
 	name_edit.max_length = CreatureState.MAX_NAME_LENGTH
 	name_edit.custom_minimum_size.x = 150
-	name_edit.tooltip_text = "Type a new name and press Enter"
-	name_edit.text_submitted.connect(func(text: String) -> void: _rename(id, text, name_edit))
-	name_edit.focus_exited.connect(func() -> void: _rename(id, name_edit.text, name_edit))
+	name_edit.text_submitted.connect(func(_text: String) -> void: _finish_rename(id, true))
+	name_edit.gui_input.connect(func(event: InputEvent) -> void:
+		if event.is_action_pressed("ui_cancel"):
+			name_edit.accept_event()
+			_finish_rename(id, false))
 	top.add_child(name_edit)
+	var save := _button("Save", func() -> void: _finish_rename(id, true))
+	save.visible = false
+	top.add_child(save)
+	var cancel := _button("Cancel", func() -> void: _finish_rename(id, false))
+	cancel.visible = false
+	top.add_child(cancel)
 	var kind := Label.new()
 	kind.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -232,22 +251,17 @@ func _add_card(id: String) -> void:
 	buttons.add_theme_constant_override("separation", 6)
 	column.add_child(buttons)
 	for food: FoodData in ContentDB.foods.values():
-		var feed := Button.new()
-		feed.text = "Feed %s" % food.display_name.to_lower()
-		feed.tooltip_text = food.description
 		var food_id := food.id
-		feed.pressed.connect(func() -> void: _feed(id, food_id))
+		var feed := _button("Feed %s" % food.display_name.to_lower(), func() -> void: _feed(id, food_id))
+		feed.tooltip_text = food.description
 		buttons.add_child(feed)
-	var pet := Button.new()
-	pet.text = "Pet"
-	pet.pressed.connect(func() -> void: CreatureState.pet(id))
-	buttons.add_child(pet)
+	buttons.add_child(_button("Pet", func() -> void: CreatureState.pet(id)))
 	var note := Label.new()
 	note.add_theme_font_size_override("font_size", 11)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(note)
 	_creature_box.add_child(card)
-	_cards[id] = {"card": card, "name": name_edit, "kind": kind, "stage_bar": stage_bar, "growth": growth, "needs": bars, "note": note}
+	_cards[id] = {"card": card, "name": name_label, "rename": rename, "edit": name_edit, "save": save, "cancel": cancel, "kind": kind, "stage_bar": stage_bar, "growth": growth, "needs": bars, "note": note}
 
 
 # =============================================================================
@@ -283,9 +297,7 @@ func _refresh_card(id: String) -> void:
 	var card: Dictionary = _cards[id]
 	var species := ContentDB.get_species(c.species_id)
 	(card["kind"] as Label).text = "%s · %s" % [species.display_name if species != null else "?", Enums.stage_name(c.stage)]
-	var name_edit: LineEdit = card["name"]
-	if not name_edit.has_focus() and name_edit.text != c.name:
-		name_edit.text = c.name
+	(card["name"] as Label).text = c.name
 	var rarity := species.rarity if species != null else Enums.Rarity.UNCOMMON
 	var needed := Growth.stage_hours(c.stage, rarity)
 	var stage_bar: ProgressBar = card["stage_bar"]
@@ -315,15 +327,61 @@ func _feed(id: String, food_id: StringName) -> void:
 		note.text = "Not hungry right now." if result == &"full" else ""
 
 
-func _rename(id: String, text: String, edit: LineEdit) -> void:
-	if not CreatureState.rename(id, text):
-		var c := CreatureState.get_creature(id)
-		edit.text = c.name if c != null else ""
+## Shows the name field (and Save/Cancel) in place of the name.
+func _start_rename(id: String) -> void:
+	var c := CreatureState.get_creature(id)
+	if c == null or not _cards.has(id):
+		return
+	var card: Dictionary = _cards[id]
+	_set_renaming(card, true)
+	var edit: LineEdit = card["edit"]
+	edit.text = c.name
+	edit.grab_focus()
+	edit.edit()
+	edit.select_all()
+
+
+## Saves (an empty name keeps the old one) or cancels, then hides the field.
+func _finish_rename(id: String, keep: bool) -> void:
+	if not _cards.has(id):
+		return
+	var card: Dictionary = _cards[id]
+	var edit: LineEdit = card["edit"]
+	if not edit.visible:
+		return
+	if keep:
+		CreatureState.rename(id, edit.text)
+	edit.unedit()
+	edit.release_focus()
+	_set_renaming(card, false)
+	_refresh_card(id)
+
+
+func _close_renames() -> void:
+	for id: String in _cards:
+		_finish_rename(id, true)
+
+
+func _set_renaming(card: Dictionary, on: bool) -> void:
+	(card["name"] as Control).visible = not on
+	(card["rename"] as Control).visible = not on
+	(card["edit"] as Control).visible = on
+	(card["save"] as Control).visible = on
+	(card["cancel"] as Control).visible = on
 
 
 # =============================================================================
 # Helpers
 # =============================================================================
+
+## A button that only reacts to the mouse (keyboard focus stays where it was).
+func _button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(action)
+	return b
+
 
 func _section_label(text: String) -> Label:
 	var label := Label.new()

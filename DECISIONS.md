@@ -181,11 +181,12 @@ Where the design left a number or a detail open, this is what M1 uses. All of it
 | 9 | Logout and `kill` | The helper turns SIGTERM, SIGHUP and SIGINT into a normal close request, so the game saves first. A second signal, or 5 s without exiting, ends it the default way |
 | 10 | The helper | Plain C against Godot's own `gdextension_interface.h`: no godot-cpp, no scons, nothing downloaded. It's built by `tools/build_native.sh` and isn't in git. Without it the game still runs, just without the window fixes |
 | 11 | Random numbers | The 64-bit RNG state is saved as a string, because JSON numbers are doubles and would round it |
+| 12 | Journal and the keyboard | From your hands-on check: the name is plain text with a **Rename** button. The text field only exists while you rename: Enter saves, Escape cancels, and switching away or closing the Journal saves what you typed. The Journal's buttons ignore the keyboard, so stray typing never feeds, pets or renames |
 
 ### Checked automatically
 | Check | Result |
 |---|---|
-| Headless tests | ✅ 41 passed, 167 checks (growth table, care multiplier, drain times, clock, hatching, feeding, petting, saves, backups, old or broken files) |
+| Headless tests | ✅ 44 passed, 210 checks (growth table, care multiplier, drain times, clock, hatching, feeding, petting, saves, backups, old or broken files, the Journal and the keyboard) |
 | Egg to Adult with the needs kept around 77% | ✅ 9.3 h of play after hatching (plus 30 min of incubation) |
 | A neglected dragon | ✅ Still a Child after 10 h of play; reaches Adult in the end and is never harmed |
 | Save round trip | ✅ Every saved field comes back exactly, including the RNG sequence |
@@ -198,10 +199,10 @@ Where the design left a number or a detail open, this is what M1 uses. All of it
 ### Your hands-on checks (with `tools/m1_try.sh`, 60× speed)
 | # | Check | Result |
 |---|---|---|
-| 1 | The egg wobbles in the nest when it's ready; clicking it hatches a dragon with a name | to do |
-| 2 | Clicking the dragon shows a heart and the care bar; feeding plays a little hop | to do |
-| 3 | Typing elsewhere isn't interrupted by clicking on the strip | to do |
-| 4 | The book opens the Journal; renaming there shows on the strip when you hover the dragon | to do |
-| 5 | The dragon grows Baby → Child → Teen → Adult in about 10 min at 60× (if you keep it fed) | to do |
-| 6 | **Quit game** in the Journal, then start again: everything is where you left it | to do |
-| 7 | The strip is on every workspace and not in the dock or Alt-Tab, without `m0_try.sh` | to do |
+| 1 | The egg wobbles in the nest when it's ready; clicking it hatches a dragon with a name | ✅ Bramble hatched |
+| 2 | Clicking the dragon shows a heart and the care bar; feeding plays a little hop | ✅ No problems noticed |
+| 3 | Typing elsewhere isn't interrupted by clicking on the strip | ✅ No problems noticed |
+| 4 | The book opens the Journal; renaming there shows on the strip when you hover the dragon | ❌ The Journal's always-open name field caught your typing. Fixed with a Rename button (rule 12); to re-check |
+| 5 | The dragon grows Baby → Child → Teen → Adult in about 10 min at 60× (if you keep it fed) | Not reached yet: your runs got Bramble to Child (the automatic test covers the full growth) |
+| 6 | **Quit game** in the Journal, then start again: everything is where you left it | ✅ Three restarts; the save shows growth and the play clock carrying on exactly, and the backups rotating |
+| 7 | The strip is on every workspace and not in the dock or Alt-Tab, without `m0_try.sh` | ✅ No problems noticed |
