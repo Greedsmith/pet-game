@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Pet-game"
+config/name="Mytho's Nest"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
