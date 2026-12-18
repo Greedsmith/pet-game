@@ -3,12 +3,15 @@ extends Node2D
 ## A stand-in creature for M0–M3 (technical design §10.2: systems never wait
 ## for art). Drawn from rectangles in art pixels; walks the ground band or, as
 ## a flyer, drifts through the sky band. The node's position is its feet.
+## It knows nothing about game state; CreatureView feeds it what to show.
 
 signal clicked(creature: PlaceholderCreature)
 
 const ANIM_FPS: float = 6.0
 const HOP_SECONDS: float = 0.45
 const HEART_SECONDS: float = 1.2
+const REACT_SECONDS: float = 1.2
+const FLOAT_TEXT_SECONDS: float = 3.0
 
 @export var display_name: String = "Ember"
 @export var body_color: Color = Color("d8643c")
@@ -26,6 +29,16 @@ var hovered: bool = false:
 		if value != hovered:
 			hovered = value
 			queue_redraw()
+## Selected creatures stand still (the care bar is above them).
+var selected: bool = false
+## &"" or &"hungry" / &"sad": a thought bubble above the head.
+var status_icon: StringName = &"":
+	set(value):
+		if value != status_icon:
+			status_icon = value
+			queue_redraw()
+## Shown under the name on hover, e.g. "Child".
+var subtitle: String = ""
 
 var _x: float = 0.0
 var _dir: float = 1.0
@@ -34,6 +47,12 @@ var _frame: int = 0
 var _hop_left: float = 0.0
 var _heart_left: float = 0.0
 var _pause_left: float = 0.0
+var _area_left: float = 0.0
+var _area_right: float = 100.0
+var _react: StringName = &""
+var _react_left: float = 0.0
+var _float_text: String = ""
+var _float_left: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -48,21 +67,44 @@ func setup(start_x: float, ground: float, sky: float, left: float, right: float,
 
 
 func set_bounds(left: float, right: float) -> void:
+	_area_left = left
+	_area_right = right
 	min_x = left + body_size.x / 2.0
 	max_x = maxf(min_x, right - body_size.x / 2.0)
 	_x = clampf(_x, min_x, max_x)
 
 
+## Call after changing body_size: re-fits the walking range.
+func refresh_bounds() -> void:
+	set_bounds(_area_left, _area_right)
+
+
 ## The clickable box in the strip's art-pixel space (feet at the bottom centre).
+## The head sticks out 5 px above the body.
 func hitbox() -> Rect2:
-	var top_extra := 10.0 if _heart_left > 0.0 or hovered else 0.0
-	return Rect2(position.x - body_size.x / 2.0, position.y - body_size.y - 4.0 - top_extra, body_size.x, body_size.y + 4.0 + top_extra)
+	return Rect2(position.x - body_size.x / 2.0 - 1.0, position.y - body_size.y - 5.0, body_size.x + 2.0, body_size.y + 5.0)
 
 
 func poke() -> void:
 	_hop_left = HOP_SECONDS
 	_heart_left = HEART_SECONDS
 	clicked.emit(self)
+	queue_redraw()
+
+
+## A short reaction: &"eat" (hop and crumbs), &"refuse" (a shake), &"grow"
+## (sparkles), &"hatch" (a shell puff).
+func react(kind: StringName) -> void:
+	_react = kind
+	_react_left = REACT_SECONDS
+	if kind == &"eat" or kind == &"grow":
+		_hop_left = HOP_SECONDS
+	queue_redraw()
+
+
+func float_text(text: String) -> void:
+	_float_text = text
+	_float_left = FLOAT_TEXT_SECONDS
 	queue_redraw()
 
 
@@ -74,7 +116,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if _pause_left > 0.0:
 		_pause_left -= delta
-	elif not hovered:
+	elif not hovered and not selected:
 		_x += _dir * speed * delta
 		if _x <= min_x or _x >= max_x:
 			_x = clampf(_x, min_x, max_x)
@@ -85,6 +127,12 @@ func _process(delta: float) -> void:
 		_hop_left = maxf(0.0, _hop_left - delta)
 	if _heart_left > 0.0:
 		_heart_left = maxf(0.0, _heart_left - delta)
+		queue_redraw()
+	if _react_left > 0.0:
+		_react_left = maxf(0.0, _react_left - delta)
+		queue_redraw()
+	if _float_left > 0.0:
+		_float_left = maxf(0.0, _float_left - delta)
 		queue_redraw()
 	_place()
 
@@ -102,7 +150,7 @@ func _place() -> void:
 func _draw() -> void:
 	var w := body_size.x
 	var h := body_size.y
-	var walking := _pause_left <= 0.0 and not hovered
+	var walking := _pause_left <= 0.0 and not hovered and not selected
 	var bob := 1 if walking and _frame % 2 == 1 else 0
 	var facing := 1 if _dir > 0.0 else -1
 	var outline := body_color.darkened(0.55)
@@ -125,6 +173,8 @@ func _draw() -> void:
 	draw_rect(Rect2(-w / 2.0 + 3, -6 - bob, w - 6, 3), belly_color)
 	var tail_x := -w / 2.0 - 4.0 if facing > 0 else w / 2.0
 	draw_rect(Rect2(tail_x, -h + 3 - bob, 4, 2), body_color)
+	if _react == &"refuse" and _react_left > 0.0:
+		facing = 1 if int(_react_left * 8.0) % 2 == 0 else -1
 	var head_x := w / 2.0 - 6.0 if facing > 0 else -w / 2.0
 	draw_rect(Rect2(head_x - 1, -h - 5 - bob, 8, 7), outline)
 	draw_rect(Rect2(head_x, -h - 4 - bob, 6, 5), body_color)
@@ -133,9 +183,72 @@ func _draw() -> void:
 	draw_rect(Rect2(eye_x + (1.0 if facing > 0 else 0.0), -h - 2 - bob, 1, 1), Color("1d1a2b"))
 	if _heart_left > 0.0:
 		_draw_heart(Vector2(0, -h - 10 - (HEART_SECONDS - _heart_left) * 4.0))
-	if hovered:
-		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(-30, -h - 8), display_name, HORIZONTAL_ALIGNMENT_CENTER, 60, 6, Color.WHITE)
+	_draw_details(w, h, bob, facing, outline)
+	if _react_left > 0.0:
+		_draw_reaction(h)
+	var font := ThemeDB.fallback_font
+	if _float_left > 0.0:
+		var rise := (FLOAT_TEXT_SECONDS - _float_left) * 2.0
+		_draw_text(font, Vector2(-40, -h - 9 - rise), _float_text, Color("ffe08a"))
+	elif hovered:
+		var label := display_name if subtitle == "" else "%s · %s" % [display_name, subtitle]
+		_draw_text(font, Vector2(-40, -h - 9), label, Color.WHITE)
+	elif status_icon != &"" and _heart_left <= 0.0:
+		_draw_bubble(Vector2(0 if facing > 0 else -2, -h - 14))
+
+
+## Extra parts drawn over the body (horns, wings); subclasses add them.
+func _draw_details(_w: int, _h: int, _bob: int, _facing: int, _outline: Color) -> void:
+	pass
+
+
+func _draw_text(font: Font, at: Vector2, text: String, color: Color) -> void:
+	draw_string(font, at + Vector2(0, 1), text, HORIZONTAL_ALIGNMENT_CENTER, 80, 6, Color(0, 0, 0, 0.7))
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 80, 6, color)
+
+
+func _draw_reaction(h: int) -> void:
+	var t := 1.0 - _react_left / REACT_SECONDS
+	match _react:
+		&"eat":
+			var crumb := Color("e8c890")
+			for i: int in 3:
+				var dx := -4.0 + i * 4.0 + t * (i - 1) * 4.0
+				draw_rect(Rect2(dx, -4.0 - roundf(sin(t * PI) * (3.0 + i)), 1, 1), crumb)
+		&"refuse":
+			var x_col := Color("f0f0f0")
+			var y := -h - 9.0
+			for i: int in 3:
+				draw_rect(Rect2(-1 + i - 1, y + i, 1, 1), x_col)
+				draw_rect(Rect2(1 - i + 1, y + i, 1, 1), x_col)
+		&"grow", &"hatch":
+			var spark := Color("fff2a8")
+			for i: int in 6:
+				var angle := TAU * i / 6.0 + t * 2.0
+				var radius := 4.0 + t * 10.0
+				draw_rect(Rect2(roundf(cos(angle) * radius), roundf(-h / 2.0 + sin(angle) * radius * 0.6), 1, 1), spark)
+
+
+func _draw_bubble(at: Vector2) -> void:
+	var edge := Color("3b2f2a")
+	var fill := Color("fbf6e9")
+	var x := roundf(at.x)
+	var y := roundf(at.y)
+	draw_rect(Rect2(x - 4, y - 1, 9, 8), edge)
+	draw_rect(Rect2(x - 3, y, 7, 6), fill)
+	draw_rect(Rect2(x - 1, y + 7, 2, 1), edge)
+	draw_rect(Rect2(x - 2, y + 9, 1, 1), edge)
+	match status_icon:
+		&"hungry":
+			var fish := Color("5f8fb4")
+			draw_rect(Rect2(x - 2, y + 2, 4, 2), fish)
+			draw_rect(Rect2(x + 2, y + 1, 1, 4), fish)
+			draw_rect(Rect2(x - 1, y + 2, 1, 1), Color.WHITE)
+		&"sad":
+			var cloud := Color("8a94a6")
+			draw_rect(Rect2(x - 2, y + 1, 5, 2), cloud)
+			draw_rect(Rect2(x - 1, y + 4, 1, 1), Color("5f8fb4"))
+			draw_rect(Rect2(x + 1, y + 4, 1, 1), Color("5f8fb4"))
 
 
 func _draw_heart(at: Vector2) -> void:

@@ -1,12 +1,15 @@
 class_name M0Panel
 extends PanelContainer
-## M0 diagnostics panel on the strip: what the window reports about itself,
-## plus switches for the things M0 compares. Opened from the corner handle or
-## by right-clicking the ground. Replaced by the real strip menu in M1+.
+## Debug panel on the strip: what the window reports about itself, plus
+## switches for the things M0 compared and a sim-speed switch for testing
+## growth. Shown with `-- --m0-panel`, or with `-- --debug` by right-clicking
+## the ground.
 
 const FONT_SIZE: int = 6
 const REFRESH_SECONDS: float = 0.25
 const FPS_STEPS: Array[int] = [0, 12, 20, 30, 60]
+## Debug only (the player's setting is 0.5x/1x/2x, M7).
+const SPEED_STEPS: Array[float] = [1.0, 60.0, 600.0]
 
 var strip: Node2D
 
@@ -14,6 +17,7 @@ var _info: Label
 var _outline_button: Button
 var _focus_button: Button
 var _fps_button: Button
+var _speed_button: Button
 var _refresh_timer: float = 0.0
 
 
@@ -41,6 +45,7 @@ func _ready() -> void:
 	_add_button(row, "Click-through", _on_click_through)
 	_focus_button = _add_button(row, "", _on_focus)
 	_fps_button = _add_button(row, "", _on_fps)
+	_speed_button = _add_button(row, "", _on_speed)
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 
@@ -77,6 +82,7 @@ func _refresh() -> void:
 	_outline_button.text = "Outline: %s" % ("on" if strip.get("show_outline") else "off")
 	_focus_button.text = "Focus: %s" % ("takes" if WindowManager.is_focusable() else "never")
 	_fps_button.text = "FPS: %s" % ("auto" if WindowManager.fps_pin == 0 else str(WindowManager.fps_pin))
+	_speed_button.text = "Speed: %s×" % String.num(SimClock.speed)
 	reset_size()
 
 
@@ -91,7 +97,7 @@ func _add_button(parent: Control, text: String, action: Callable) -> Button:
 
 
 func _on_quit() -> void:
-	get_tree().quit()
+	SaveManager.quit_game()
 
 
 func _on_outline() -> void:
@@ -106,6 +112,12 @@ func _on_click_through() -> void:
 
 func _on_focus() -> void:
 	WindowManager.set_focusable(not WindowManager.is_focusable())
+	_refresh()
+
+
+func _on_speed() -> void:
+	var i := SPEED_STEPS.find(SimClock.speed)
+	SimClock.set_speed(SPEED_STEPS[(i + 1) % SPEED_STEPS.size()])
 	_refresh()
 
 

@@ -92,6 +92,7 @@ pet-game/                          # repo root = Godot project root (res://)
 │   ├── ui/                        # icons, frames, cursor
 │   ├── audio/{sfx,music,ambience}/
 │   └── fonts/
+├── native/src/                    # mythos_x11.c: the Linux/X11 window helper (GDExtension in plain C, §7.3)
 ├── utils/                         # RngUtil, TimeUtil, Enums, IdGen, Format
 ├── tests/                         # TestRunner.tscn, TestSuite.gd, TestUtil.gd, suites/
 └── tools/                         # run_tests.sh, balance_sim.gd and run_balance.sh, build_spriteframes.gd,
@@ -564,7 +565,7 @@ Every timer compares against `SimClock.sim_seconds`, so nothing can move while t
 ### 7.3 Always-on-top and focus
 - `WINDOW_FLAG_ALWAYS_ON_TOP` is set at startup. Some users report it gets lost after clicks ([Godot forum](https://forum.godotengine.org/t/how-can-i-click-through-the-screen-while-keeping-a-transparent-screen/64195)), so `WindowManager` **sets it again** on focus changes and every 30 s.
 - **Evaluate `WINDOW_FLAG_NO_FOCUS` in M0:** clicking a creature shouldn't steal keyboard focus from your editor. Typing (names, search) happens in the Journal window, which focuses normally.
-- **Workspaces, dock and Alt-Tab (M0 finding):** on a single GNOME screen the strip stays on one workspace, and as a normal window it shows in the dock and Alt-Tab. GNOME accepts `_NET_WM_STATE_STICKY` (every workspace) and `_NET_WM_STATE_SKIP_TASKBAR` / `SKIP_PAGER`, but Godot can't send them. A small **Linux/X11 GDExtension** does this in M1, together with the ICCCM input hint set to False: Godot sets no `WM_HINTS`, so GNOME gives the strip focus on every click (found in M0). Until then `tools/m0_try.sh` applies all three from outside.
+- **Workspaces, dock and Alt-Tab (M0 finding):** on a single GNOME screen the strip stays on one workspace, and as a normal window it shows in the dock and Alt-Tab. GNOME accepts `_NET_WM_STATE_STICKY` (every workspace) and `_NET_WM_STATE_SKIP_TASKBAR` / `SKIP_PAGER`, but Godot can't send them. A small **Linux/X11 GDExtension** (`native/src/mythos_x11.c`, built in M1) does this, together with the ICCCM input hint set to False: Godot sets no `WM_HINTS`, so GNOME gives the strip focus on every click (found in M0). It's plain C against the header Godot exports (`--dump-gdextension-interface`) and registers no classes. A thread finds this process's window titled "Mytho's Nest" (Godot adds " (DEBUG)" in debug builds), applies the three fixes, then waits for SIGTERM, SIGHUP or SIGINT and turns them into `WM_DELETE_WINDOW`, so a logout or `kill` saves first (§9). It skips headless, editor and `--windowed` runs, and the game runs without it.
 - **Window guard (M0):** every 3 s `WindowManager` checks that the strip is still windowed, in place and the right size, and puts it back if not. Godot's minimise/maximise-disabled flags don't change what GNOME allows on X11, and un-minimising needs `window_move_to_foreground()` (an activation request), not just `window_set_mode()`.
 
 ### 7.4 Linux: X11 vs. Wayland (you're on GNOME Wayland)
@@ -628,7 +629,7 @@ With no offline time, changing the system clock can't speed anything up. It only
 - **Format:** JSON (§5.4); each stateful autoload has `to_save()`, `from_save()` and `reset()`.
 - **Writing:** write to `save.tmp`, flush, then rename over `save.json`, so a crash never leaves half a file. Every 10 minutes the backups `save.bak1..3` rotate.
 - **Reading:** if `save.json` doesn't parse, try `bak1`, then `bak2`, then `bak3`, and tell the player which one was loaded.
-- **When it saves:** every 60 s while live, on losing focus, on minimise, and on quit (`get_tree().auto_accept_quit = false`, saving on `NOTIFICATION_WM_CLOSE_REQUEST`).
+- **When it saves:** every 60 s while live, on losing focus, on minimise, on hatching and stage changes, and on quit (`get_tree().auto_accept_quit = false`, saving on `NOTIFICATION_WM_CLOSE_REQUEST`). On Linux the window helper turns SIGTERM, SIGHUP and SIGINT into that close request too (M1). Backups rotate on the first save of each run, then at most every 10 minutes.
 - **Versions:** `SAVE_VERSION` plus a `_migrate()` chain of `if version < N:` blocks, each with its own test, the same as your other project.
 - **Transfer:** export or import the whole save as one string (base64 of the compressed JSON) from Settings.
 - **Size:** the creature list is small (tens to hundreds of creatures). Lineage records grow forever, but 10,000 records is about 3 MB of JSON, which still loads in well under 100 ms.

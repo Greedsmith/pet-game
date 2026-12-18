@@ -1,3 +1,9 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Native helper build outputs (tools/build_native.sh)
+native/build/
+native/bin/
+native/mythos_x11.gdextension
+native/mythos_x11.gdextension.uid

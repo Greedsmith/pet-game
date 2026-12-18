@@ -42,6 +42,8 @@ const PASSTHROUGH_MARGIN: float = 1.0
 ## polygon change as costly (~4% of a core at 10 changes a second), so the
 ## polygon should only change when a creature crosses a grid line.
 const PASSTHROUGH_GRID: float = 8.0
+## --m0-screenshot=PATH --shot-every=S saves PATH_001.png.. up to this many.
+const MAX_SHOTS: int = 60
 
 var enabled: bool = false
 var windowed: bool = false
@@ -49,6 +51,8 @@ var passthrough_enabled: bool = true
 var click_through: bool = false
 var fps_pin: int = 0
 var pixel_scale: int = DEFAULT_ZOOM
+## The screen's own scale (pixel_scale without the art zoom), for UI windows.
+var ui_scale: int = 1
 var virtual_size: Vector2i = Vector2i(720, DEFAULT_HEIGHT_ART)
 var strip_rect: Rect2i = Rect2i()
 var options: Dictionary[String, String] = {}
@@ -62,6 +66,7 @@ var guard_restores: int = 0
 
 var _physical_polygon: PackedVector2Array = PackedVector2Array()
 var _mouse_inside: bool = false
+var _ui_window_open: bool = false
 var _reassert_timer: float = 0.0
 var _relayout_timer: float = 0.0
 var _guard_timer: float = 0.0
@@ -129,6 +134,7 @@ func relayout() -> void:
 			DisplayServer.screen_get_scale(screen),
 			DisplayServer.screen_get_dpi(screen),
 			CmdArgs.get_int(options, "zoom", DEFAULT_ZOOM))
+	ui_scale = maxi(1, pixel_scale / maxi(1, CmdArgs.get_int(options, "zoom", DEFAULT_ZOOM)))
 	strip_rect = StripMath.strip_rect(
 		usable,
 		CmdArgs.get_string(options, "edge", "bottom"),
@@ -182,6 +188,18 @@ func set_focusable(value: bool) -> void:
 
 func is_focusable() -> bool:
 	return not get_window().get_flag(Window.FLAG_NO_FOCUS)
+
+
+## True while the pointer is over the strip's clickable area (X11 reports
+## leaving it when the pointer moves onto a click-through part).
+func is_mouse_inside() -> bool:
+	return _mouse_inside
+
+
+## A UI window (the Journal) runs at the active frame rate while it's open.
+func set_ui_window_open(value: bool) -> void:
+	_ui_window_open = value
+	_apply_fps()
 
 
 ## 0 = the active/idle policy; anything else pins the cap.
@@ -274,7 +292,7 @@ func _apply_fps() -> void:
 	if fps_pin > 0:
 		Engine.max_fps = fps_pin
 	else:
-		Engine.max_fps = FPS_ACTIVE if _mouse_inside else FPS_IDLE
+		Engine.max_fps = FPS_ACTIVE if _mouse_inside or _ui_window_open else FPS_IDLE
 
 
 func _target_screen() -> int:
@@ -299,7 +317,19 @@ func _schedule_m0_outputs() -> void:
 	if report_after >= 0.0:
 		get_tree().create_timer(report_after).timeout.connect(_print_report)
 	var shot_path := CmdArgs.get_string(options, "m0-screenshot", "")
-	if shot_path != "":
+	var every := CmdArgs.get_float(options, "shot-every", 0.0)
+	if shot_path != "" and every > 0.0:
+		var timer := Timer.new()
+		timer.wait_time = every
+		timer.autostart = true
+		add_child(timer)
+		var shots: Array[int] = [0]
+		timer.timeout.connect(func() -> void:
+			shots[0] += 1
+			_save_screenshot("%s_%03d.png" % [shot_path.trim_suffix(".png"), shots[0]])
+			if shots[0] >= MAX_SHOTS:
+				timer.stop())
+	elif shot_path != "":
 		get_tree().create_timer(3.0).timeout.connect(_save_screenshot.bind(shot_path))
 
 
@@ -307,10 +337,16 @@ func _print_report() -> void:
 	print("M0_REPORT " + JSON.stringify(report()))
 
 
+## Saves the strip, plus `<path>_<window>.png` for every other open window.
 func _save_screenshot(path: String) -> void:
 	var image := get_viewport().get_texture().get_image()
 	var err := image.save_png(path)
 	print("M0_SCREENSHOT %s %s" % [path, error_string(err)])
+	for node: Node in get_tree().root.find_children("*", "Window", true, false):
+		var win := node as Window
+		if win.visible:
+			var extra := "%s_%s.png" % [path.trim_suffix(".png"), win.name.to_snake_case()]
+			win.get_texture().get_image().save_png(extra)
 
 
 static func _vec(v: Vector2i) -> Array[int]:

@@ -1,8 +1,14 @@
 extends TestSuite
-## M0: the skeleton boots headless, autoloads exist in order, helpers work.
+## The skeleton boots headless, autoloads exist in order, helpers work.
 
 const EXPECTED_AUTOLOAD_ORDER: Array[String] = [
+	"ContentDB",
+	"GameState",
+	"SimClock",
+	"CreatureState",
+	"EggState",
 	"WindowManager",
+	"SaveManager",
 ]
 
 
@@ -10,9 +16,9 @@ func test_autoloads_registered_in_order() -> void:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var names: Array[String] = []
 	for child: Node in root.get_children():
-		if child.name in EXPECTED_AUTOLOAD_ORDER:
+		if child != root.get_tree().current_scene:
 			names.append(String(child.name))
-	check_eq(names, EXPECTED_AUTOLOAD_ORDER, "autoloads present in the documented order (README)")
+	check_eq(names, EXPECTED_AUTOLOAD_ORDER, "exactly these autoloads, in the documented order (README)")
 
 
 func test_window_manager_is_inert_headless() -> void:

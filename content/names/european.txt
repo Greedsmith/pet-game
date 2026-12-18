@@ -1,0 +1,26 @@
+# Default names for creatures from European myths (one per line).
+# Players can edit their own copy in Settings (M7), with a reset to this list.
+Ember
+Cinder
+Bramble
+Draig
+Wyn
+Ffion
+Morwen
+Tamsin
+Elowen
+Cadoc
+Brenna
+Rhys
+Sigrun
+Talfryn
+Gwen
+Hollis
+Ash
+Rowan
+Briar
+Maelon
+Isolde
+Brannoc
+Sorcha
+Fen

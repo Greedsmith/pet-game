@@ -1,0 +1,403 @@
+class_name JournalWindow
+extends Window
+## The Keeper's Journal (minimal M1 version): a normal OS window, so it can
+## take keyboard focus for renaming. Shows the incubator and every creature
+## with its stage, growth and needs; feed, pet and hatch from here too.
+## Closing it only hides it. Hidden, it does no work (M0 lesson).
+
+const TITLE: String = "Keeper's Journal"
+const BASE_SIZE := Vector2i(400, 380)
+const REFRESH_SECONDS: float = 0.5
+const INK := Color("3b2f2a")
+const PAPER := Color("f6eedb")
+const PAPER_DARK := Color("e8dcc0")
+const ACCENT := Color("8f4f3a")
+
+var _rows: VBoxContainer
+var _scroll: ScrollContainer
+var _clock_label: Label
+var _save_label: Label
+var _egg_box: VBoxContainer
+var _creature_box: VBoxContainer
+var _cards: Dictionary[String, Dictionary] = {}
+var _egg_rows: Dictionary[String, Dictionary] = {}
+var _refresh_timer: float = 0.0
+var _last_save_text: String = "Not saved yet this session"
+var _ui_scale: int = 1
+
+
+func _init() -> void:
+	title = TITLE
+	visible = false
+	wrap_controls = false
+	transient = false
+	min_size = BASE_SIZE * 3 / 4
+
+
+func _ready() -> void:
+	close_requested.connect(hide)
+	visibility_changed.connect(_on_visibility_changed)
+	theme = _make_theme()
+	var background := PanelContainer.new()
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	var margin := MarginContainer.new()
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	background.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	margin.add_child(column)
+	var heading := Label.new()
+	heading.text = TITLE
+	heading.add_theme_font_size_override("font_size", 18)
+	heading.add_theme_color_override("font_color", ACCENT)
+	column.add_child(heading)
+	_clock_label = Label.new()
+	_clock_label.add_theme_font_size_override("font_size", 11)
+	column.add_child(_clock_label)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_scroll)
+	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override("separation", 8)
+	_scroll.add_child(_rows)
+	_rows.add_child(_section_label("Incubator"))
+	_egg_box = VBoxContainer.new()
+	_rows.add_child(_egg_box)
+	_rows.add_child(_section_label("Creatures"))
+	_creature_box = VBoxContainer.new()
+	_creature_box.add_theme_constant_override("separation", 10)
+	_rows.add_child(_creature_box)
+	var footer := HBoxContainer.new()
+	column.add_child(footer)
+	_save_label = Label.new()
+	_save_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_save_label.add_theme_font_size_override("font_size", 11)
+	footer.add_child(_save_label)
+	var quit := Button.new()
+	quit.text = "Quit game"
+	quit.tooltip_text = "Saves and closes Mytho's Nest. Nothing happens while it's closed."
+	quit.pressed.connect(SaveManager.quit_game)
+	footer.add_child(quit)
+	SaveManager.saved.connect(func(_p: String) -> void: _last_save_text = "Saved at %s" % Time.get_time_string_from_system().left(5))
+	CreatureState.creature_added.connect(func(_id: String) -> void: _rebuild())
+	EggState.egg_added.connect(func(_id: String) -> void: _rebuild())
+	EggState.egg_hatched.connect(func(_e: String, _c: String) -> void: _rebuild())
+	SaveManager.loaded.connect(func(_s: String) -> void: _rebuild())
+	_rebuild()
+	set_process(false)
+
+
+## Shows the Journal (sized for the screen's scale), optionally scrolled to a
+## creature, and brings it to the front.
+func open(ui_scale: int, focus_creature: String = "") -> void:
+	_ui_scale = maxi(1, ui_scale)
+	content_scale_factor = _ui_scale
+	min_size = BASE_SIZE * 3 / 4 * _ui_scale
+	if not visible:
+		size = BASE_SIZE * _ui_scale
+		var usable := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
+		position = usable.position + (usable.size - size) / 2
+		show()
+	if not unfocusable:
+		grab_focus()
+	if focus_creature != "" and _cards.has(focus_creature):
+		var card: Control = _cards[focus_creature]["card"]
+		_scroll.ensure_control_visible.call_deferred(card)
+		var name_edit: LineEdit = _cards[focus_creature]["name"]
+		name_edit.grab_focus.call_deferred()
+
+
+func _on_visibility_changed() -> void:
+	set_process(visible)
+	WindowManager.set_ui_window_open(visible)
+	if visible:
+		_refresh()
+
+
+func _process(delta: float) -> void:
+	_refresh_timer += delta
+	if _refresh_timer >= REFRESH_SECONDS:
+		_refresh_timer = 0.0
+		_refresh()
+
+
+# =============================================================================
+# Building
+# =============================================================================
+
+func _rebuild() -> void:
+	if _egg_box == null:
+		return
+	for child: Node in _egg_box.get_children():
+		child.queue_free()
+	for child: Node in _creature_box.get_children():
+		child.queue_free()
+	_egg_rows.clear()
+	_cards.clear()
+	for id: String in EggState.ids():
+		_add_egg_row(id)
+	if EggState.eggs.is_empty():
+		_egg_box.add_child(_muted_label("The incubator is empty."))
+	for id: String in CreatureState.ids():
+		_add_card(id)
+	if CreatureState.creatures.is_empty():
+		_creature_box.add_child(_muted_label("No creatures yet. Your egg will hatch soon."))
+	_refresh()
+
+
+func _add_egg_row(id: String) -> void:
+	var egg := EggState.get_egg(id)
+	var species := ContentDB.get_species(egg.species_id)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var name_label := Label.new()
+	name_label.text = "%s egg" % (species.display_name if species != null else "Mystery")
+	name_label.custom_minimum_size.x = 140
+	row.add_child(name_label)
+	var bar := _bar(Color("f0a040"))
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(bar)
+	var status := Label.new()
+	status.custom_minimum_size.x = 110
+	row.add_child(status)
+	var hatch := Button.new()
+	hatch.text = "Hatch"
+	hatch.pressed.connect(func() -> void: EggState.hatch(id))
+	row.add_child(hatch)
+	_egg_box.add_child(row)
+	_egg_rows[id] = {"bar": bar, "status": status, "hatch": hatch}
+
+
+func _add_card(id: String) -> void:
+	var c := CreatureState.get_creature(id)
+	var species := ContentDB.get_species(c.species_id)
+	var card := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = PAPER_DARK
+	style.set_corner_radius_all(3)
+	style.set_content_margin_all(6)
+	card.add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	card.add_child(column)
+	var top := HBoxContainer.new()
+	column.add_child(top)
+	var name_edit := LineEdit.new()
+	name_edit.text = c.name
+	name_edit.max_length = CreatureState.MAX_NAME_LENGTH
+	name_edit.custom_minimum_size.x = 150
+	name_edit.tooltip_text = "Type a new name and press Enter"
+	name_edit.text_submitted.connect(func(text: String) -> void: _rename(id, text, name_edit))
+	name_edit.focus_exited.connect(func() -> void: _rename(id, name_edit.text, name_edit))
+	top.add_child(name_edit)
+	var kind := Label.new()
+	kind.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top.add_child(kind)
+	var stage_bar := _bar(Color("7fae5a"))
+	column.add_child(stage_bar)
+	var growth := Label.new()
+	growth.add_theme_font_size_override("font_size", 11)
+	growth.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(growth)
+	var needs := GridContainer.new()
+	needs.columns = 3
+	needs.add_theme_constant_override("h_separation", 8)
+	column.add_child(needs)
+	var bars: Dictionary[StringName, Array] = {}
+	var colors: Dictionary[StringName, Color] = {&"hunger": Color("e0903c"), &"happiness": Color("ff6b8a")}
+	for need: StringName in Needs.ACTIVE:
+		var label := Label.new()
+		label.text = String(need).capitalize()
+		label.custom_minimum_size.x = 80
+		needs.add_child(label)
+		var bar := _bar(colors.get(need, ACCENT))
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		needs.add_child(bar)
+		var value := Label.new()
+		value.custom_minimum_size.x = 30
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		needs.add_child(value)
+		bars[need] = [bar, value]
+	var about := Label.new()
+	about.add_theme_font_size_override("font_size", 11)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.text = "From %s myth. Hatched %s." % [species.origin_label if species != null else "unknown", Time.get_date_string_from_unix_time(int(c.hatched_at_unix))]
+	column.add_child(about)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 6)
+	column.add_child(buttons)
+	for food: FoodData in ContentDB.foods.values():
+		var feed := Button.new()
+		feed.text = "Feed %s" % food.display_name.to_lower()
+		feed.tooltip_text = food.description
+		var food_id := food.id
+		feed.pressed.connect(func() -> void: _feed(id, food_id))
+		buttons.add_child(feed)
+	var pet := Button.new()
+	pet.text = "Pet"
+	pet.pressed.connect(func() -> void: CreatureState.pet(id))
+	buttons.add_child(pet)
+	var note := Label.new()
+	note.add_theme_font_size_override("font_size", 11)
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(note)
+	_creature_box.add_child(card)
+	_cards[id] = {"card": card, "name": name_edit, "kind": kind, "stage_bar": stage_bar, "growth": growth, "needs": bars, "note": note}
+
+
+# =============================================================================
+# Refreshing
+# =============================================================================
+
+func _refresh() -> void:
+	if _clock_label == null or not visible:
+		return
+	var speed_text := "" if is_equal_approx(SimClock.speed, 1.0) else " · speed %s×" % String.num(SimClock.speed, 2)
+	_clock_label.text = "Time played: %s%s" % [TimeText.duration(SimClock.sim_seconds), speed_text]
+	var loaded := SaveManager.loaded_from
+	var from_backup := " · loaded from backup %s" % loaded if loaded.begins_with("save.bak") else ""
+	_save_label.text = "%s · autosaves every minute%s" % [_last_save_text, from_backup]
+	for id: String in _egg_rows:
+		var egg := EggState.get_egg(id)
+		if egg == null:
+			continue
+		var row: Dictionary = _egg_rows[id]
+		(row["bar"] as ProgressBar).value = egg.progress_hours / egg.needed_hours * 100.0
+		var ready := egg.state == Enums.EggState.READY
+		(row["hatch"] as Button).disabled = not ready
+		var real_seconds := EggState.hours_left(id) * 3600.0 / maxf(SimClock.speed, 0.001)
+		(row["status"] as Label).text = "Ready to hatch!" if ready else "%s left" % TimeText.duration(real_seconds)
+	for id: String in _cards:
+		_refresh_card(id)
+
+
+func _refresh_card(id: String) -> void:
+	var c := CreatureState.get_creature(id)
+	if c == null:
+		return
+	var card: Dictionary = _cards[id]
+	var species := ContentDB.get_species(c.species_id)
+	(card["kind"] as Label).text = "%s · %s" % [species.display_name if species != null else "?", Enums.stage_name(c.stage)]
+	var name_edit: LineEdit = card["name"]
+	if not name_edit.has_focus() and name_edit.text != c.name:
+		name_edit.text = c.name
+	var rarity := species.rarity if species != null else Enums.Rarity.UNCOMMON
+	var needed := Growth.stage_hours(c.stage, rarity)
+	var stage_bar: ProgressBar = card["stage_bar"]
+	var rate := CreatureState.growth_rate_of(id)
+	var growth_label: Label = card["growth"]
+	if is_inf(needed):
+		stage_bar.value = 100.0
+		growth_label.text = "Fully grown. Growth ×%.2f." % rate
+	else:
+		stage_bar.value = c.growth / needed * 100.0
+		var left := CreatureState.growth_hours_left(id)
+		var real_seconds := left * 3600.0 / maxf(rate * SimClock.speed, 0.001)
+		var next := Enums.stage_name(Growth.next_stage(c.stage))
+		var starving := " Starving: growth is halved." if Needs.growth_penalty(c.needs) < 1.0 else ""
+		growth_label.text = "Becomes %s %s in about %s of play at this rate (growth ×%.2f).%s" % [_article(next), next, TimeText.duration(real_seconds), rate, starving]
+	var bars: Dictionary[StringName, Array] = card["needs"]
+	for need: StringName in bars:
+		var value: float = c.needs.get(need, 0.0)
+		(bars[need][0] as ProgressBar).value = value
+		(bars[need][1] as Label).text = "%d" % roundi(value)
+
+
+func _feed(id: String, food_id: StringName) -> void:
+	var result := CreatureState.feed(id, food_id)
+	var note: Label = _cards[id]["note"] if _cards.has(id) else null
+	if note != null:
+		note.text = "Not hungry right now." if result == &"full" else ""
+
+
+func _rename(id: String, text: String, edit: LineEdit) -> void:
+	if not CreatureState.rename(id, text):
+		var c := CreatureState.get_creature(id)
+		edit.text = c.name if c != null else ""
+
+
+# =============================================================================
+# Helpers
+# =============================================================================
+
+func _section_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", ACCENT)
+	return label
+
+
+func _muted_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", INK.lightened(0.35))
+	return label
+
+
+func _bar(color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 8
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(2)
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
+
+
+static func _article(word: String) -> String:
+	return "an" if word.left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a"
+
+
+func _make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 13
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = PAPER
+	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_color("font_color", "Label", INK)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0, 0, 0, 0.12)
+	track.set_corner_radius_all(2)
+	t.set_stylebox("background", "ProgressBar", track)
+	var button := StyleBoxFlat.new()
+	button.bg_color = Color("efe3c8")
+	button.border_color = INK.lightened(0.3)
+	button.set_border_width_all(1)
+	button.set_corner_radius_all(3)
+	button.set_content_margin_all(4)
+	var button_hover := button.duplicate() as StyleBoxFlat
+	button_hover.bg_color = Color("f6dfa8")
+	var button_off := button.duplicate() as StyleBoxFlat
+	button_off.bg_color = PAPER_DARK
+	button_off.border_color = INK.lightened(0.6)
+	t.set_stylebox("normal", "Button", button)
+	t.set_stylebox("hover", "Button", button_hover)
+	t.set_stylebox("pressed", "Button", button_hover)
+	t.set_stylebox("disabled", "Button", button_off)
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_color("font_color", "Button", INK)
+	t.set_color("font_hover_color", "Button", INK)
+	t.set_color("font_pressed_color", "Button", INK)
+	t.set_color("font_disabled_color", "Button", INK.lightened(0.5))
+	var edit := StyleBoxFlat.new()
+	edit.bg_color = Color("fffaf0")
+	edit.border_color = INK.lightened(0.4)
+	edit.set_border_width_all(1)
+	edit.set_corner_radius_all(2)
+	edit.set_content_margin_all(3)
+	t.set_stylebox("normal", "LineEdit", edit)
+	var edit_focus := edit.duplicate() as StyleBoxFlat
+	edit_focus.border_color = ACCENT
+	t.set_stylebox("focus", "LineEdit", edit_focus)
+	t.set_color("font_color", "LineEdit", INK)
+	t.set_color("caret_color", "LineEdit", INK)
+	t.set_color("selection_color", "LineEdit", Color(0.56, 0.31, 0.23, 0.3))
+	return t

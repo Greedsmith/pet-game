@@ -158,3 +158,50 @@ RSS reads 181 MB for Compatibility, but that counts shared graphics-driver libra
 | 8 | Fullscreen video | The strip doesn't cover the video; the video shrinks so both stay visible. Fine as it is |
 
 **M0 is done (2026-12-18).** Every check passes on this machine, with the three X11 fixes applied from outside; M1 builds them into the game as a GDExtension.
+
+---
+
+## M1: vertical slice (2026-12-18)
+
+Built on branch `m1-vertical-slice`: one species (Western Dragon) from egg to Adult, Hunger and Happiness, feed and pet, SimClock, JSON saves, nothing happening while the game is closed, a minimal Journal, and the Linux window helper.
+
+### Rules settled while building it
+Where the design left a number or a detail open, this is what M1 uses. All of it is easy to tune.
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Need drain | The design's drain times (Hunger 4 h, Happiness 6 h) are for an **Adult**. Other stages drain faster or slower by their multiplier relative to the Adult's ×0.8: a Baby gets hungry in about 2.1 h, a Teen in 3.2 h |
+| 2 | Care multiplier | 0.5–1.25 from the average of the active needs. **Hunger at 0 halves growth on top of that**, as the needs table says. A creature is never harmed (Q17) |
+| 3 | Numbers | Needs start at 80 when a creature hatches. Pond fish +40 Hunger, Sunwheat +30. Liked food (a dragon likes fish, meat, spice) adds +8 Happiness. A creature turns food down above 95 Hunger. A pet adds +12 Happiness, counting once per 30 s of play (it always shows a heart). Bond grows with petting (+1) and feeding (+0.5) but doesn't do anything yet |
+| 4 | Food supply | Unlimited in M1. Inventory and the economy come in M2, and the garden in M5 |
+| 5 | First run | The starter egg goes straight into the incubator. The first-launch setup screen (starter choice, content filters, Q21) comes in M6 |
+| 6 | Where you feed | The strip never takes keyboard focus. So feeding happens in a small **care bar** above the creature you click, and renaming happens in the Journal, which is a normal window |
+| 7 | Hatching | Click the egg (Q16). The auto-hatch option exists as `-- --auto-hatch` until the settings screen (M7) |
+| 8 | Saves | `user://save/save.json`. The backups (`bak1..3`) rotate on the first save of each run, then at most every 10 min. Besides the 60 s autosave, the game saves on hatching, on every stage change, when the Journal loses focus, and on quit |
+| 9 | Logout and `kill` | The helper turns SIGTERM, SIGHUP and SIGINT into a normal close request, so the game saves first. A second signal, or 5 s without exiting, ends it the default way |
+| 10 | The helper | Plain C against Godot's own `gdextension_interface.h`: no godot-cpp, no scons, nothing downloaded. It's built by `tools/build_native.sh` and isn't in git. Without it the game still runs, just without the window fixes |
+| 11 | Random numbers | The 64-bit RNG state is saved as a string, because JSON numbers are doubles and would round it |
+
+### Checked automatically
+| Check | Result |
+|---|---|
+| Headless tests | ✅ 41 passed, 167 checks (growth table, care multiplier, drain times, clock, hatching, feeding, petting, saves, backups, old or broken files) |
+| Egg to Adult with the needs kept around 77% | ✅ 9.3 h of play after hatching (plus 30 min of incubation) |
+| A neglected dragon | ✅ Still a Child after 10 h of play; reaches Adult in the end and is never harmed |
+| Save round trip | ✅ Every saved field comes back exactly, including the RNG sequence |
+| Nothing changes while closed | ✅ A save made "three days ago" loads unchanged. Live: closed at 4439 s of play, reopened at 4439 s |
+| A broken save.json | ✅ The newest backup loads, and the Journal says so |
+| Helper on the live strip | ✅ Every workspace, no dock or Alt-Tab, input hint False |
+| `kill` (SIGTERM) | ✅ Saves, then exits with code 0 within 1 s. Before the fix, up to 60 s of play was lost |
+| CPU at idle (12 fps), measured side by side, twice each | Empty Godot window 4.4%, M1 strip **5.0%** (+0.6, budget +1.5) |
+
+### Your hands-on checks (with `tools/m1_try.sh`, 60× speed)
+| # | Check | Result |
+|---|---|---|
+| 1 | The egg wobbles in the nest when it's ready; clicking it hatches a dragon with a name | to do |
+| 2 | Clicking the dragon shows a heart and the care bar; feeding plays a little hop | to do |
+| 3 | Typing elsewhere isn't interrupted by clicking on the strip | to do |
+| 4 | The book opens the Journal; renaming there shows on the strip when you hover the dragon | to do |
+| 5 | The dragon grows Baby → Child → Teen → Adult in about 10 min at 60× (if you keep it fed) | to do |
+| 6 | **Quit game** in the Journal, then start again: everything is where you left it | to do |
+| 7 | The strip is on every workspace and not in the dock or Alt-Tab, without `m0_try.sh` | to do |
