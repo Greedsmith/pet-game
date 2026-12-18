@@ -130,11 +130,10 @@ func sync() -> void:
 	var mood: StringName = &""
 	if c != null:
 		needs = c.needs.duplicate()
-		if needs.get(&"hunger", 100.0) < CreatureView.LOW_NEED:
-			mood = &"hungry"
-		elif needs.get(&"happiness", 100.0) < CreatureView.LOW_NEED:
-			mood = &"sad"
-		elif needs.get(&"happiness", 0.0) >= 80.0:
+		mood = CreatureView.need_icon(c)
+		if c.activity == Enums.Activity.SLEEP:
+			mood = &"asleep"
+		elif mood == &"" and needs.get(&"happiness", 0.0) >= 80.0:
 			mood = &"happy"
 		if _portrait != null:
 			_portrait.sync()
@@ -338,6 +337,12 @@ func _draw_overlay() -> void:
 			_overlay.draw_rect(Rect2(2, 2, 5, 2), Color("8a94a6"))
 			_overlay.draw_rect(Rect2(3, 5, 1, 1), Color("5f8fb4"))
 			_overlay.draw_rect(Rect2(5, 5, 1, 1), Color("5f8fb4"))
+		&"dirty":
+			PixelIcons.draw_need(_overlay, &"cleanliness", Vector2(2, 2))
+		&"sick":
+			PixelIcons.draw_need(_overlay, &"health", Vector2(2, 2))
+		&"asleep":
+			_overlay.draw_string(ThemeDB.fallback_font, Vector2(2, 7), "z z", HORIZONTAL_ALIGNMENT_LEFT, 20, 5, Color(0.2, 0.25, 0.4, 0.8))
 		&"happy":
 			PixelIcons.draw_need(_overlay, &"happiness", Vector2(2, 2))
 

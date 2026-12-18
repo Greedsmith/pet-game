@@ -20,6 +20,21 @@ var last_pet_at: float = -1.0e9
 var care_history: Array[float] = []
 var stage_care_sum: float = 0.0
 var stage_seconds: float = 0.0
+## Personality (game design §9.3): one or two of Traits.ALL.
+var traits: Array[StringName] = []
+## What it's doing (Enums.Activity), until when (0 = until a need says so),
+## and when it next decides.
+var activity: int = Enums.Activity.IDLE
+var activity_until: float = 0.0
+var next_think_at: float = 0.0
+## Who it's playing with ("" for a game on its own or with you).
+var play_partner: String = ""
+## Sick below 30 health until it's back to 50 (Needs.SICK_BELOW, CURED_AT).
+var sick: bool = false
+## How long Hunger / Cleanliness have been at 0 (health falls after a while).
+var hunger_zero_seconds: float = 0.0
+var dirt_zero_seconds: float = 0.0
+var last_play_at: float = -1.0e9
 
 
 func to_dict() -> Dictionary:
@@ -39,6 +54,15 @@ func to_dict() -> Dictionary:
 		"care_history": care_history.duplicate(),
 		"stage_care_sum": stage_care_sum,
 		"stage_seconds": stage_seconds,
+		"traits": _strings(traits),
+		"activity": activity,
+		"activity_until": activity_until,
+		"next_think_at": next_think_at,
+		"play_partner": play_partner,
+		"sick": sick,
+		"hunger_zero_seconds": hunger_zero_seconds,
+		"dirt_zero_seconds": dirt_zero_seconds,
+		"last_play_at": last_play_at,
 	}
 
 
@@ -64,7 +88,26 @@ static func from_dict(d: Dictionary) -> CreatureInstance:
 		c.care_history.append(float(v))
 	c.stage_care_sum = float(d.get("stage_care_sum", 0.0))
 	c.stage_seconds = float(d.get("stage_seconds", 0.0))
+	var saved_traits: Array = d.get("traits", [])
+	for t: Variant in saved_traits:
+		if StringName(str(t)) in Traits.ALL:
+			c.traits.append(StringName(str(t)))
+	c.activity = int(d.get("activity", Enums.Activity.IDLE))
+	c.activity_until = float(d.get("activity_until", 0.0))
+	c.next_think_at = float(d.get("next_think_at", 0.0))
+	c.play_partner = str(d.get("play_partner", ""))
+	c.sick = bool(d.get("sick", false))
+	c.hunger_zero_seconds = float(d.get("hunger_zero_seconds", 0.0))
+	c.dirt_zero_seconds = float(d.get("dirt_zero_seconds", 0.0))
+	c.last_play_at = float(d.get("last_play_at", -1.0e9))
 	return c
+
+
+static func _strings(list: Array[StringName]) -> Array[String]:
+	var out: Array[String] = []
+	for v: StringName in list:
+		out.append(String(v))
+	return out
 
 
 func _needs_to_dict() -> Dictionary:

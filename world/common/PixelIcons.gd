@@ -25,6 +25,13 @@ static func draw_item(ci: CanvasItem, id: StringName, at: Vector2, alpha: float 
 				ci.draw_rect(Rect2(x + 2, y + 1 + i * 2, 2, 1), grain)
 				ci.draw_rect(Rect2(x + 5, y + 1 + i * 2, 2, 1), grain)
 			ci.draw_rect(Rect2(x + 4, y + 1, 1, 1), grain)
+		&"healing_herb":
+			var leaf := _a(Color("5fae4f"), alpha)
+			ci.draw_rect(Rect2(x + 4, y + 1, 2, 2), leaf)
+			ci.draw_rect(Rect2(x + 3, y + 2, 4, 3), leaf)
+			ci.draw_rect(Rect2(x + 2, y + 4, 3, 2), leaf)
+			ci.draw_rect(Rect2(x + 4, y + 3, 1, 2), _a(Color("2f6f3f"), alpha))
+			ci.draw_rect(Rect2(x + 2, y + 6, 1, 2), _a(Color("2f6f3f"), alpha))
 		&"journal", &"info":
 			ci.draw_rect(Rect2(x + 2, y + 1, 5, 7), _a(Color("8f4f3a"), alpha))
 			ci.draw_rect(Rect2(x + 3, y + 2, 3, 5), _a(Color("efe3c8"), alpha))

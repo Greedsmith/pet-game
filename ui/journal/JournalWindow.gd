@@ -267,7 +267,7 @@ func _add_card(id: String) -> void:
 	needs.add_theme_constant_override("h_separation", 8)
 	column.add_child(needs)
 	var bars: Dictionary[StringName, Array] = {}
-	var colors: Dictionary[StringName, Color] = {&"hunger": Color("e0903c"), &"happiness": Color("ff6b8a")}
+	var colors: Dictionary[StringName, Color] = {&"hunger": Color("e0903c"), &"happiness": Color("ff6b8a"), &"energy": Color("e0b030"), &"cleanliness": Color("5fa3d0"), &"health": Color("d05050")}
 	for need: StringName in Needs.ACTIVE:
 		var label := Label.new()
 		label.text = String(need).capitalize()
@@ -284,17 +284,23 @@ func _add_card(id: String) -> void:
 	var about := Label.new()
 	about.add_theme_font_size_override("font_size", 11)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.text = "From %s myth. Hatched %s." % [species.origin_label if species != null else "unknown", Time.get_date_string_from_unix_time(int(c.hatched_at_unix))]
+	var personality: Array[String] = []
+	for t: StringName in c.traits:
+		personality.append("%s (%s)" % [Traits.display_name(t), Traits.DESCRIPTIONS.get(t, "").trim_suffix(".").to_lower()])
+	about.text = "%s. From %s myth. Hatched %s." % [" and ".join(personality) if not personality.is_empty() else "No traits", species.origin_label if species != null else "unknown", Time.get_date_string_from_unix_time(int(c.hatched_at_unix))]
 	column.add_child(about)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	column.add_child(buttons)
 	for food: FoodData in ContentDB.foods.values():
 		var food_id := food.id
-		var feed := _button("Feed %s" % food.display_name.to_lower(), func() -> void: _feed(id, food_id))
+		var verb := "Give" if food.category == &"medicine" else "Feed"
+		var feed := _button("%s %s" % [verb, food.display_name.to_lower()], func() -> void: _feed(id, food_id))
 		feed.tooltip_text = food.description
 		buttons.add_child(feed)
 	buttons.add_child(_button("Pet", func() -> void: CreatureState.pet(id)))
+	buttons.add_child(_button("Play", func() -> void: _care(id, CreatureState.play(id))))
+	buttons.add_child(_button("Clean", func() -> void: _care(id, CreatureState.clean(id))))
 	var note := Label.new()
 	note.add_theme_font_size_override("font_size", 11)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -335,7 +341,7 @@ func _refresh_card(id: String) -> void:
 		return
 	var card: Dictionary = _cards[id]
 	var species := ContentDB.get_species(c.species_id)
-	(card["kind"] as Label).text = "%s · %s" % [species.display_name if species != null else "?", Enums.stage_name(c.stage)]
+	(card["kind"] as Label).text = "%s · %s · %s" % [species.display_name if species != null else "?", Enums.stage_name(c.stage), Enums.activity_name(c.activity)]
 	(card["name"] as Label).text = c.name
 	var rarity := species.rarity if species != null else Enums.Rarity.UNCOMMON
 	var needed := Growth.stage_hours(c.stage, rarity)
@@ -350,7 +356,9 @@ func _refresh_card(id: String) -> void:
 		var left := CreatureState.growth_hours_left(id)
 		var real_seconds := left * 3600.0 / maxf(rate * SimClock.speed, 0.001)
 		var next := Enums.stage_name(Growth.next_stage(c.stage))
-		var starving := " Starving: growth is halved." if Needs.growth_penalty(c.needs) < 1.0 else ""
+		var starving := " Starving: growth is halved." if c.needs.get(&"hunger", 1.0) <= 0.0 else ""
+		if c.sick:
+			starving += " Sick: growth is halved until it's well (food, cleaning, rest, a healing herb)."
 		growth_label.text = "Becomes %s %s in about %s of play at this rate (growth ×%.2f).%s" % [_article(next), next, TimeText.duration(real_seconds), rate, starving]
 	var bars: Dictionary[StringName, Array] = card["needs"]
 	for need: StringName in bars:
@@ -360,10 +368,15 @@ func _refresh_card(id: String) -> void:
 
 
 func _feed(id: String, food_id: StringName) -> void:
-	var result := CreatureState.feed(id, food_id)
+	_care(id, CreatureState.feed(id, food_id))
+
+
+## Shows why care was turned down ("Too tired"), or clears the note.
+func _care(id: String, result: StringName) -> void:
 	var note: Label = _cards[id]["note"] if _cards.has(id) else null
 	if note != null:
-		note.text = "Not hungry right now." if result == &"full" else ""
+		var text := CareText.refusal(result)
+		note.text = text + "." if text != "" else ""
 
 
 ## Shows the name field (and Save/Cancel) in place of the name.

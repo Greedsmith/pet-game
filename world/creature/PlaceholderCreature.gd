@@ -16,6 +16,8 @@ const HOP_SECONDS: float = 0.45
 const HEART_SECONDS: float = 1.2
 const REACT_SECONDS: float = 1.2
 const FLOAT_TEXT_SECONDS: float = 3.0
+## While playing it hops this often.
+const PLAY_HOP_EVERY: float = 0.9
 
 @export var display_name: String = "Ember"
 @export var body_color: Color = Color("d8643c")
@@ -42,6 +44,16 @@ var focused: bool = false:
 var tag_mode: TagMode = TagMode.ALWAYS
 ## Stops walking (it still faces and blinks).
 var stand_still: bool = false
+## What its body shows: &"" (normal), &"sleep" (lying down, eyes shut, z's),
+## &"play" (hopping about), &"stay" (standing still: eating, bathing),
+## &"slow" (sulking or sick).
+var pose: StringName = &"":
+	set(value):
+		if value != pose:
+			pose = value
+			queue_redraw()
+## Walking speed multiplier (traits).
+var speed_factor: float = 1.0
 ## &"" or &"hungry" / &"sad": a thought bubble above the head.
 var status_icon: StringName = &"":
 	set(value):
@@ -64,6 +76,7 @@ var _react: StringName = &""
 var _react_left: float = 0.0
 var _float_text: String = ""
 var _float_left: float = 0.0
+var _play_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -108,7 +121,7 @@ func poke() -> void:
 func react(kind: StringName) -> void:
 	_react = kind
 	_react_left = REACT_SECONDS
-	if kind == &"eat" or kind == &"grow":
+	if kind == &"eat" or kind == &"grow" or kind == &"play":
 		_hop_left = HOP_SECONDS
 	queue_redraw()
 
@@ -125,10 +138,17 @@ func _process(delta: float) -> void:
 		_anim_time = fmod(_anim_time, 1.0 / ANIM_FPS)
 		_frame = (_frame + 1) % 4
 		queue_redraw()
-	if _pause_left > 0.0:
+	if pose == &"play":
+		_play_timer += delta
+		if _play_timer >= PLAY_HOP_EVERY:
+			_play_timer = 0.0
+			_hop_left = HOP_SECONDS
+	var moving := not hovered and not stand_still and pose != &"sleep" and pose != &"stay"
+	if _pause_left > 0.0 and pose != &"play":
 		_pause_left -= delta
-	elif not hovered and not stand_still:
-		_x += _dir * speed * delta
+	elif moving:
+		var pace := speed * speed_factor * (1.6 if pose == &"play" else (0.5 if pose == &"slow" else 1.0))
+		_x += _dir * pace * delta
 		if _x <= min_x or _x >= max_x:
 			_x = clampf(_x, min_x, max_x)
 			_dir = -_dir
@@ -161,8 +181,11 @@ func _place() -> void:
 func _draw() -> void:
 	var w := body_size.x
 	var h := body_size.y
-	var walking := _pause_left <= 0.0 and not hovered and not stand_still
+	var lying := pose == &"sleep"
+	var walking := _pause_left <= 0.0 and not hovered and not stand_still and not lying and pose != &"stay"
 	var bob := 1 if walking and _frame % 2 == 1 else 0
+	if lying:
+		bob = -3  # the whole body sinks to the ground
 	var facing := 1 if _dir > 0.0 else -1
 	var outline := body_color.darkened(0.55)
 	# Shadow on the ground (flyers cast theirs on the ground band too).
@@ -173,7 +196,7 @@ func _draw() -> void:
 		var flap := -3 if _frame % 2 == 0 else 1
 		draw_rect(Rect2(-4, -h - 2 + flap, 8, 4), body_color.lightened(0.15))
 		draw_rect(Rect2(-4, -h - 2 + flap, 8, 1), outline)
-	else:
+	elif not lying:
 		var step := 1 if walking and _frame >= 2 else 0
 		draw_rect(Rect2(-w / 2.0 + 3, -3, 3, 3 - step), outline)
 		draw_rect(Rect2(w / 2.0 - 6, -3, 3, 3 - (1 - step if walking else 0)), outline)
@@ -190,8 +213,12 @@ func _draw() -> void:
 	draw_rect(Rect2(head_x - 1, -h - 5 - bob, 8, 7), outline)
 	draw_rect(Rect2(head_x, -h - 4 - bob, 6, 5), body_color)
 	var eye_x := head_x + (3.0 if facing > 0 else 1.0)
-	draw_rect(Rect2(eye_x, -h - 3 - bob, 2, 2), Color.WHITE if _frame != 3 or walking else outline)
-	draw_rect(Rect2(eye_x + (1.0 if facing > 0 else 0.0), -h - 2 - bob, 1, 1), Color("1d1a2b"))
+	if lying:
+		draw_rect(Rect2(eye_x, -h - 2 - bob, 2, 1), outline)
+		_draw_sleep_z(head_x + (8.0 if facing > 0 else -4.0), -h - 6.0 - bob)
+	else:
+		draw_rect(Rect2(eye_x, -h - 3 - bob, 2, 2), Color.WHITE if _frame != 3 or walking else outline)
+		draw_rect(Rect2(eye_x + (1.0 if facing > 0 else 0.0), -h - 2 - bob, 1, 1), Color("1d1a2b"))
 	if _heart_left > 0.0:
 		_draw_heart(Vector2(0, -h - 10 - (HEART_SECONDS - _heart_left) * 4.0))
 	_draw_details(w, h, bob, facing, outline)
@@ -217,6 +244,19 @@ func _draw_details(_w: int, _h: int, _bob: int, _facing: int, _outline: Color) -
 	pass
 
 
+## Two small z's drifting up from a sleeper.
+func _draw_sleep_z(x: float, y: float) -> void:
+	var t := fmod(Time.get_ticks_msec() / 1000.0, 2.0) / 2.0
+	for i: int in 2:
+		var phase := fmod(t + i * 0.5, 1.0)
+		var zx := roundf(x + phase * 3.0 + i * 2.0)
+		var zy := roundf(y - phase * 6.0 - i * 2.0)
+		var c := Color(0.95, 0.95, 1.0, 1.0 - phase)
+		draw_rect(Rect2(zx, zy, 3, 1), c)
+		draw_rect(Rect2(zx + 1, zy + 1, 1, 1), c)
+		draw_rect(Rect2(zx, zy + 2, 3, 1), c)
+
+
 func _draw_text(font: Font, at: Vector2, text: String, color: Color) -> void:
 	draw_string(font, at + Vector2(0, 1), text, HORIZONTAL_ALIGNMENT_CENTER, 80, 6, Color(0, 0, 0, 0.7))
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 80, 6, color)
@@ -236,6 +276,11 @@ func _draw_reaction(h: int) -> void:
 			for i: int in 3:
 				draw_rect(Rect2(-1 + i - 1, y + i, 1, 1), x_col)
 				draw_rect(Rect2(1 - i + 1, y + i, 1, 1), x_col)
+		&"clean":
+			var bubble := Color("bfe6ff")
+			for i: int in 4:
+				var bx := -6.0 + i * 4.0
+				draw_rect(Rect2(bx, roundf(-h / 2.0 - t * 8.0 - (i % 2) * 3.0), 2, 2), bubble)
 		&"grow", &"hatch":
 			var spark := Color("fff2a8")
 			for i: int in 6:
@@ -264,6 +309,15 @@ func _draw_bubble(at: Vector2) -> void:
 			draw_rect(Rect2(x - 2, y + 1, 5, 2), cloud)
 			draw_rect(Rect2(x - 1, y + 4, 1, 1), Color("5f8fb4"))
 			draw_rect(Rect2(x + 1, y + 4, 1, 1), Color("5f8fb4"))
+		&"dirty":
+			var mud := Color("8a5a3b")
+			draw_rect(Rect2(x - 2, y + 2, 3, 2), mud)
+			draw_rect(Rect2(x + 1, y + 1, 2, 2), mud)
+			draw_rect(Rect2(x, y + 4, 1, 1), mud)
+		&"sick":
+			var cross := Color("d05050")
+			draw_rect(Rect2(x, y + 1, 1, 5), cross)
+			draw_rect(Rect2(x - 2, y + 3, 5, 1), cross)
 
 
 func _draw_heart(at: Vector2) -> void:

@@ -20,6 +20,10 @@ const RARITY_SCALE: Dictionary[int, float] = {
 }
 const CARE_MIN: float = 0.5
 const CARE_MAX: float = 1.25
+## A full bond (100) adds this to the care multiplier (game design §9.1).
+const BOND_BONUS: float = 0.1
+## Elders' teaching aura: the young near an elder grow this much faster.
+const TEACHING_AURA: float = 1.15
 
 
 ## Growth hours `stage` needs before the next stage; INF for Elder.
@@ -48,10 +52,11 @@ static func care_multiplier(need_values: Array[float]) -> float:
 	return lerpf(CARE_MIN, CARE_MAX, total / need_values.size() / 100.0)
 
 
-## How fast a creature grows right now: the care multiplier from its needs,
-## halved while it starves.
-static func growth_rate(needs: Dictionary[StringName, float]) -> float:
-	return care_multiplier(Needs.values(needs)) * Needs.growth_penalty(needs)
+## How fast a creature grows right now: the care multiplier from its needs
+## plus the bond bonus, halved while it starves and halved while it's sick.
+static func growth_rate(needs: Dictionary[StringName, float], bond: float = 0.0, sick: bool = false) -> float:
+	var care := care_multiplier(Needs.values(needs)) + BOND_BONUS * clampf(bond, 0.0, 100.0) / 100.0
+	return care * Needs.growth_penalty(needs, sick)
 
 
 ## Growth hours earned in `sim_seconds` at this care multiplier.

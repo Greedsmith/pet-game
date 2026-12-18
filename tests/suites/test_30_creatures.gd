@@ -92,9 +92,18 @@ func test_neglected_dragon_still_grows_but_slower() -> void:
 	SimClock.advance_world(10.0 * 3600.0, 60.0)
 	check_eq(c.needs[&"hunger"], 0.0, "starving")
 	check(c.stage >= Enums.Stage.CHILD and c.stage < Enums.Stage.ADULT, "10 h of neglect: still growing, but no Adult (%s)" % Enums.stage_name(c.stage))
-	SimClock.advance_world(40.0 * 3600.0, 60.0)
-	check_eq(c.stage, Enums.Stage.ADULT, "gets there in the end")
-	check_eq(c.status, Enums.Status.ACTIVE, "never harmed (Q17)")
+	check(c.sick, "neglect made it sick")
+	check_eq(c.status, Enums.Status.ACTIVE, "never harmed for good (Q17)")
+	var stage := c.stage
+	var growth := c.growth
+	SimClock.advance_world(10.0 * 3600.0, 60.0)
+	check(c.stage > stage or c.growth > growth, "still growing while sick")
+	# Care again: food and a brush, and it gets well by itself.
+	for i: int in 24:
+		c.needs[&"hunger"] = 90.0
+		c.needs[&"cleanliness"] = 90.0
+		SimClock.advance_world(600.0, 60.0)
+	check(not c.sick, "well again after 4 h of care (health %.0f)" % c.needs[&"health"])
 
 
 func test_names_and_ids() -> void:

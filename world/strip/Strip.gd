@@ -71,6 +71,9 @@ func _ready() -> void:
 	CreatureState.focus_changed.connect(_on_focus_changed)
 	CreatureState.petted.connect(func(id: String) -> void: _react(id, &"pet"))
 	CreatureState.fed.connect(func(id: String, _food: StringName) -> void: _react(id, &"eat"))
+	CreatureState.played.connect(func(id: String) -> void: _react(id, &"play"))
+	CreatureState.cleaned.connect(func(id: String) -> void: _react(id, &"clean"))
+	CreatureState.activity_changed.connect(func(id: String, _a: int) -> void: _on_creature_changed(id))
 	EggState.egg_hatched.connect(_on_hatched)
 	SaveManager.loaded.connect(func(_source: String) -> void: _rebuild_views())
 	WindowManager.layout_changed.connect(_layout)
@@ -299,16 +302,27 @@ func _do_action(id: String, action: StringName) -> void:
 				_react(id, &"pet")  # still a heart, even when it didn't count
 		&"feed":
 			_feed(id, _focus.selected_item())
+		&"play":
+			_refused(id, CreatureState.play(id))
+		&"clean":
+			_refused(id, CreatureState.clean(id))
 
 
 func _feed(id: String, item: StringName) -> void:
 	if ContentDB.get_food(item) == null:
 		item = CreatureState.best_food_for(id)
-	if CreatureState.feed(id, item) == &"full":
-		_view_of(id, func(v: CreatureView) -> void:
-			v.react(&"refuse")
-			v.float_text("Not hungry"))
-		_focus.react(id, &"refuse")
+	_refused(id, CreatureState.feed(id, item))
+
+
+## A head shake and why ("Too tired"), when care was turned down.
+func _refused(id: String, result: StringName) -> void:
+	var text := CareText.refusal(result)
+	if text == "":
+		return
+	_view_of(id, func(v: CreatureView) -> void:
+		v.react(&"refuse")
+		v.float_text(text))
+	_focus.react(id, &"refuse")
 
 
 ## Releasing a dragged hotbar item: on a creature (strip or panel screen), it

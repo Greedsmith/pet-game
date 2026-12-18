@@ -8,6 +8,10 @@ static func build() -> Array[FoodData]:
 	var out: Array[FoodData] = []
 	out.append(_food(&"pond_fish", "Pond fish", "Caught at the pond. Basic food for fish and meat eaters.", &"fish", 40.0))
 	out.append(_food(&"sunwheat", "Sunwheat", "A quick-growing grain. Basic food for grain eaters.", &"grain", 30.0))
+	var herb := _food(&"healing_herb", "Healing herb", "A bitter leaf that helps a sick creature get well.", &"herb", 0.0)
+	herb.category = &"medicine"
+	herb.restores = {&"health": 40.0}
+	out.append(herb)
 	return out
 
 

@@ -10,6 +10,7 @@ const DEFAULT_SEED: int = 12345
 static func fresh_game(seed_value: int = DEFAULT_SEED) -> void:
 	SaveManager.delete_save()
 	SimClock.set_speed(1.0)
+	WorldState.pinned = 0  # daytime, whatever the real clock says
 	SaveManager.new_game(seed_value)
 
 

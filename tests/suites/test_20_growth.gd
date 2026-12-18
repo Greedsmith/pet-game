@@ -23,11 +23,25 @@ func test_care_multiplier_range() -> void:
 	check_near(Growth.care_multiplier([]), 1.0, "no needs counts as fine")
 
 
-func test_starving_halves_growth() -> void:
-	var fed: Dictionary[StringName, float] = {&"hunger": 1.0, &"happiness": 100.0}
-	var starving: Dictionary[StringName, float] = {&"hunger": 0.0, &"happiness": 100.0}
-	check_near(Growth.growth_rate(fed), Growth.care_multiplier([1.0, 100.0]), "no penalty above 0")
-	check_near(Growth.growth_rate(starving), 0.875 * 0.5, "halved at Hunger 0")
+func test_starving_and_sickness_halve_growth() -> void:
+	var fed := Needs.fresh()
+	fed[&"hunger"] = 1.0
+	var starving := Needs.fresh()
+	starving[&"hunger"] = 0.0
+	var care := Growth.care_multiplier(Needs.values(starving))
+	check_near(Growth.growth_rate(fed), Growth.care_multiplier(Needs.values(fed)), "no penalty above 0")
+	check_near(Growth.growth_rate(starving), care * 0.5, "halved at Hunger 0")
+	check_near(Growth.growth_rate(starving, 0.0, true), care * 0.25, "halved again while sick")
+	check_near(Growth.growth_rate(fed, 100.0) - Growth.growth_rate(fed), Growth.BOND_BONUS, "a full bond adds 0.1")
+
+
+func test_care_counts_every_need_but_energy() -> void:
+	var needs := Needs.fresh()
+	var before := Growth.growth_rate(needs)
+	needs[&"energy"] = 0.0
+	check_near(Growth.growth_rate(needs), before, "tiredness doesn't slow growth")
+	needs[&"cleanliness"] = 0.0
+	check(Growth.growth_rate(needs) < before, "dirt does")
 
 
 func test_need_drain_times() -> void:

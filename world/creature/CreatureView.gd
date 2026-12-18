@@ -20,6 +20,16 @@ const STAGE_SPEEDS: Dictionary[int, float] = {
 }
 ## Below this a need shows a thought bubble.
 const LOW_NEED: float = 25.0
+const SICK_TINT := Color("9fc27a")
+## How each activity looks on the strip (PlaceholderCreature.pose).
+const POSES: Dictionary[int, StringName] = {
+	Enums.Activity.SLEEP: &"sleep",
+	Enums.Activity.PLAY: &"play",
+	Enums.Activity.EAT: &"stay",
+	Enums.Activity.BATHE: &"stay",
+	Enums.Activity.SULK: &"slow",
+	Enums.Activity.SICK: &"slow",
+}
 
 var creature_id: String = ""
 var stage: int = Enums.Stage.BABY
@@ -35,20 +45,35 @@ func sync() -> void:
 	if species != null:
 		body_color = species.placeholder_body
 		belly_color = species.placeholder_belly
+		if c.sick:
+			body_color = body_color.lerp(SICK_TINT, 0.35)
 	display_name = c.name
-	subtitle = Enums.stage_name(c.stage)
+	subtitle = "%s · %s" % [Enums.stage_name(c.stage), Enums.activity_name(c.activity)]
+	pose = POSES.get(c.activity, &"")
+	speed_factor = Traits.factor(c.traits, &"walk_speed")
 	if c.stage != stage or body_size != STAGE_SIZES.get(c.stage, body_size):
 		stage = c.stage
 		body_size = STAGE_SIZES.get(c.stage, Vector2i(18, 12))
 		speed = STAGE_SPEEDS.get(c.stage, 8.0)
 		refresh_bounds()
 		queue_redraw()
-	var icon: StringName = &""
+	status_icon = need_icon(c)
+
+
+## The thought bubble for the most pressing need (&"" if none): sick first,
+## then hungry, dirty, sad. Sleepers show their z's instead.
+static func need_icon(c: CreatureInstance) -> StringName:
+	if c.activity == Enums.Activity.SLEEP:
+		return &""
+	if c.sick:
+		return &"sick"
 	if c.needs.get(&"hunger", 100.0) < LOW_NEED:
-		icon = &"hungry"
-	elif c.needs.get(&"happiness", 100.0) < LOW_NEED:
-		icon = &"sad"
-	status_icon = icon
+		return &"hungry"
+	if c.needs.get(&"cleanliness", 100.0) < LOW_NEED:
+		return &"dirty"
+	if c.needs.get(&"happiness", 100.0) < LOW_NEED:
+		return &"sad"
+	return &""
 
 
 ## Dragon details: horn nubs from Child, wings from Teen, spines on Adults.

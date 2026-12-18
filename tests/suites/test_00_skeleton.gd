@@ -5,6 +5,7 @@ const EXPECTED_AUTOLOAD_ORDER: Array[String] = [
 	"ContentDB",
 	"GameState",
 	"SimClock",
+	"WorldState",
 	"CreatureState",
 	"EggState",
 	"WindowManager",
