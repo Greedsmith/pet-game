@@ -291,6 +291,7 @@ Your answers (no offline time, original creatures with settings, optional breedi
 **F5. Since breeding is optional, should every breedable species also have a non-breeding route** (a rare wild visitor or a Peddler egg, at lower odds than breeding)?
 - *Why:* without it, Hippogriff, Phoenix, Zmey and other combo species could only be bred, which would make breeding necessary after all.
 - *Default:* **yes**.
+- ✅ **Answered 2026-12-18:** yes, for all 25, at lower odds than breeding. See [DECISIONS.md](../DECISIONS.md).
 
 **F6. Should time keep running while the game is minimised** (it's still open), and stop while the computer sleeps?
 - *Default:* **yes, and yes**.

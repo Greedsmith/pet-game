@@ -153,7 +153,7 @@ Two creatures can breed if they share at least one family. A few special combos 
 - **Event:** calendar, moon or weather.
 - **Quest:** the legendaries.
 
-**Breeding is never required (Q36).** Every breedable species can also arrive without breeding: as a rare wild visitor (combo species at lower odds than their combo) or as a rare Peddler egg. The "Obtained" column below lists the main route. Breeding is the reliable way to get a *specific* creature: a chosen element, aspect or color.
+**Breeding is never required (Q36).** Every breedable species can also arrive without breeding: as a rare wild visitor or as a rare Peddler egg, always at **lower odds** than breeding (§11.1, "Rare routes"). The "Obtained" column below lists every route; for species you'd otherwise have to breed, the rare route comes after the combo. Breeding is the reliable way to get a *specific* creature: a chosen element, aspect or color.
 
 **Phase:** **MVP** (first playable release, 12 species), **1.0** (launch roster, about 48), **Later** (updates).
 ⚠ marks a sensitive or sacred creature: it's hidden when that setting is off (§5.5).
@@ -170,31 +170,31 @@ Two creatures can breed if they share at least one family. A few special combos 
 | Lindworm | Norse and Germanic | Dragonkin | Earth, Frost, Nature | Common | Found egg, wild | Burrows and naps under the ground line, only its head poking out | Wingless serpent, two forelegs | MVP |
 | Lóng (Eastern Dragon); regional forms Ryū (Japan), Yong (Korea) | Chinese, Japanese, Korean | Dragonkin, Deepborn | Water, Storm, Air, Nature | Rare | Imugi ascension; Lóng × Lóng | Floats instead of walking; chases its pearl toy | Long serpentine body, antlers, whiskers, cloud wisps, no wings | 1.0 |
 | Imugi | Korean | Dragonkin, Deepborn | Water, Earth | Uncommon | Wild (pond lure) | A would-be dragon: if it holds a **Yeouiju pearl** when it becomes Adult, it ascends into a Yong | Plain hornless serpent that gazes at the sky | 1.0 |
-| Zmey | Slavic | Dragonkin | Fire, Earth, Storm | Rare | Combo: Western Dragon × Lindworm (§8.3) | Grows a head per stage (1 → 3 at Adult); the heads squabble over food | Green-gold scales, several heads | 1.0 |
+| Zmey | Slavic | Dragonkin | Fire, Earth, Storm | Rare | Combo: Western Dragon × Lindworm (§8.3); rare visitor (Ember Pepper lure, Volcano habitat) | Grows a head per stage (1 → 3 at Adult); the heads squabble over food | Green-gold scales, several heads | 1.0 |
 | Amphisbaena | Greek and Roman | Dragonkin | Earth, Fire, Frost | Common | Found egg | Can go either direction; the two heads disagree about which way | Serpent with a head at each end | 1.0 |
-| Feathered Serpent | Mesoamerican (a generic creature, not the deity Quetzalcoatl) | Dragonkin, Skyborne | Air, Nature, Fire | Rare | Combo: Wyvern × any Skyborne at dawn | Sings at sunrise (real clock) | Emerald plumage along a serpent body, feathered wings | 1.0 |
-| Mušḫuššu | Mesopotamian (Babylon, the Ishtar Gate) | Dragonkin, Guardians | Earth, Fire | Rare | Combo: Lindworm × Guardians in a Ruins habitat | Stands sentry at the Nest gate | Slim scaly body, lion forelegs, eagle hind legs, horned crest | 1.0 |
+| Feathered Serpent | Mesoamerican (a generic creature, not the deity Quetzalcoatl) | Dragonkin, Skyborne | Air, Nature, Fire | Rare | Combo: Wyvern × any Skyborne at dawn; rare visitor (Wildbloom lure), most often at dawn | Sings at sunrise (real clock) | Emerald plumage along a serpent body, feathered wings | 1.0 |
+| Mušḫuššu | Mesopotamian (Babylon, the Ishtar Gate) | Dragonkin, Guardians | Earth, Fire | Rare | Combo: Lindworm × Guardians in a Ruins habitat; rare Peddler egg | Stands sentry at the Nest gate | Slim scaly body, lion forelegs, eagle hind legs, horned crest | 1.0 |
 | Aitvaras | Lithuanian | Dragonkin, Skyborne | Fire, Air | Uncommon | Wild (grain lure) | Brings its Keeper small Gleam gifts | A rooster with a fiery dragon tail | 1.0 |
 | Bakunawa | Philippine (Visayan) | Dragonkin, Deepborn | Water, Storm, Frost | Rare | Event: full moon | Stares at the moon; at full moon it tries to swallow it (a gag animation) | Sea serpent with gills, huge mouth, moon-silver belly | Later |
 | Tatzelwurm | Alpine folklore | Dragonkin, Guardians | Frost, Earth | Common | Wild (rock-pile lure) | Hisses at the cursor; hides in rock piles | Cat head on a stubby lizard body | Later |
-| Tarasque | Occitan (Provence) | Dragonkin, Deepborn | Earth, Water | Rare | Combo: Lindworm × Deepborn at a riverbank | Slow and immovable; others nap on its shell | Six stubby legs, spiked shell, lion-like face | Later |
+| Tarasque | Occitan (Provence) | Dragonkin, Deepborn | Earth, Water | Rare | Combo: Lindworm × Deepborn at a riverbank; rare visitor (Stoneroot lure, Lake shore habitat) | Slow and immovable; others nap on its shell | Six stubby legs, spiked shell, lion-like face | Later |
 | Boitatá | Brazilian (Tupi-Guarani) | Dragonkin, Sprites | Fire, Nature | Uncommon | Wild (night, near the garden) | Protects the garden from fire and pests | Glowing serpent of living flame with huge bright eyes | Later |
 
 #### Skyborne
 | Species | Mythology | Families | Elements | Rarity | Obtained | Quirk | Look | Phase |
 |---|---|---|---|---|---|---|---|---|
-| Phoenix | Greek and Egyptian | Skyborne | Fire, Air | Epic | Combo: Firebird × Firebird/Bennu with a Cinnamon Nest | **Rebirth:** when enshrined, it leaves an egg of itself (next generation, keeps one trait) | Crimson-gold plumage that trails embers | MVP |
+| Phoenix | Greek and Egyptian | Skyborne | Fire, Air | Epic | Combo: Firebird × Firebird/Bennu with a Cinnamon Nest; rare visitor (Cinnamon Nest as lure), most often at sunrise | **Rebirth:** when enshrined, it leaves an egg of itself (next generation, keeps one trait) | Crimson-gold plumage that trails embers | MVP |
 | Firebird (Zhar-ptitsa) | Slavic | Skyborne | Fire, Air | Uncommon | Wild (Golden Apple lure) | Shed feathers glow and light up the strip at night | Peacock-like, glowing gold and orange | MVP |
-| Fenghuang (Hō-ō, Bonghwang) | Chinese, Japanese, Korean | Skyborne | Fire, Nature, Air | Rare | Combo: Phoenix × Skyborne once a Wutong tree is grown | Perches only on Wutong trees; forms strong pair bonds | Long five-colored tail plumes | 1.0 |
+| Fenghuang (Hō-ō, Bonghwang) | Chinese, Japanese, Korean | Skyborne | Fire, Nature, Air | Rare | Combo: Phoenix × Skyborne once a Wutong tree is grown; rare visitor that perches on a grown Wutong tree | Perches only on Wutong trees; forms strong pair bonds | Long five-colored tail plumes | 1.0 |
 | Roc | Arabian and Persian (*One Thousand and One Nights*) | Skyborne | Air, Earth, Storm | Epic | Combo: Griffin × Wyvern on Sky cliffs; rare Peddler egg | **Outgrows the strip:** from Teen on, only its talons and one eye fit on screen | A colossal eagle; its egg is the largest item in the game | 1.0 |
-| Simurgh | Persian | Skyborne, Chimerae | Nature, Air, Water | Epic | Combo: Chamrosh × Phoenix/Fenghuang once a Tree of All Seeds is grown | Healer and sage: young creatures nearby grow faster and stay happier | Peacock tail, dog-like head, lion claws | 1.0 |
+| Simurgh | Persian | Skyborne, Chimerae | Nature, Air, Water | Epic | Combo: Chamrosh × Phoenix/Fenghuang once a Tree of All Seeds is grown; rare visitor once a Tree of All Seeds is grown, more often at Nowruz | Healer and sage: young creatures nearby grow faster and stay happier | Peacock tail, dog-like head, lion claws | 1.0 |
 | Bennu | Egyptian | Skyborne, Deepborn | Fire, Water | Uncommon | Found egg; sunrise visitor at the pond | Most active at sunrise; wades in the pond | Grey heron with two long head plumes and a sunlit crest | 1.0 |
-| Three-legged Crow (Yatagarasu, Samjok-o, Sanzuwu) | Japanese, Korean, Chinese | Skyborne | Fire, Air | Rare | Combo: two Skyborne at midday | Guide: points to hidden items and lost eggs | Black crow with three legs and a sun-disc sheen | 1.0 |
+| Three-legged Crow (Yatagarasu, Samjok-o, Sanzuwu) | Japanese, Korean, Chinese | Skyborne | Fire, Air | Rare | Combo: two Skyborne at midday; rare visitor on clear days (Golden Apple lure), most often at midday | Guide: points to hidden items and lost eggs | Black crow with three legs and a sun-disc sheen | 1.0 |
 | Caladrius | Roman and medieval bestiaries | Skyborne | Air, Water | Uncommon | Wild (clean water lure) | Healer: draws sickness out of others, then needs a rest | Pure white bird | 1.0 |
 | Stymphalian Bird | Greek | Skyborne | Metal, Air | Uncommon | Breeding; wild | Sheds bronze feathers (a crafting material); noisy | Crane-like with a bronze beak and metal plumage | 1.0 |
 | Thunderbird ⚠ | Indigenous North American (sacred to many nations) | Skyborne | Storm, Air | Epic | Event: thunderstorm | Wingbeats flicker lightning; storms grow when it's happy | Huge eagle-like bird with lightning markings | Later |
 | Alicanto | Chilean (Atacama mining folklore) | Skyborne | Metal, Fire | Rare | Wild (night, ore lure) | Eats gold and silver, glows brighter the more it eats, and leads you to ore | Ground-running bird with shimmering metallic wings | Later |
-| Anzû | Mesopotamian | Skyborne, Guardians | Storm, Fire | Rare | Combo: Skyborne × Guardians in a Ruins habitat | A thief: hides other creatures' toys | Lion-headed eagle | Later |
+| Anzû | Mesopotamian | Skyborne, Guardians | Storm, Fire | Rare | Combo: Skyborne × Guardians in a Ruins habitat; rare visitor during storms (it steals the lure) | A thief: hides other creatures' toys | Lion-headed eagle | Later |
 | Sarimanok | Maranao (Philippines) | Skyborne | Nature, Fire | Uncommon | Found egg | Good luck: raises item drop chances; usually carries a fish | Rooster with vivid patterned plumage | Later |
 | Chakora | Indian (Sanskrit poetry) | Skyborne | Air, Frost | Uncommon | Wild (moonlit night) | Feeds on moonlight, so it needs no food on moonlit nights | Partridge with pale silver plumage | Later |
 
@@ -202,44 +202,44 @@ Two creatures can breed if they share at least one family. A few special combos 
 | Species | Mythology | Families | Elements | Rarity | Obtained | Quirk | Look | Phase |
 |---|---|---|---|---|---|---|---|---|
 | Griffin | Greek, Scythian, Persian | Chimerae | Air, Earth, Storm | Uncommon | **Starter** | Guards the Gleam pile and distrusts the Bicorn | Eagle head and wings, lion body | MVP |
-| Hippogriff | Italian Renaissance (Ariosto's *Orlando Furioso*) | Chimerae, Hoofed | Air, Earth | Rare | Combo: Griffin × any Hoofed (the "impossible pairing") | A fast flier that races the cursor | Eagle front, horse hindquarters | MVP |
+| Hippogriff | Italian Renaissance (Ariosto's *Orlando Furioso*) | Chimerae, Hoofed | Air, Earth | Rare | Combo: Griffin × any Hoofed (the "impossible pairing"); rare visitor (Sunwheat lure) while a Griffin lives on the strip | A fast flier that races the cursor | Eagle front, horse hindquarters | MVP |
 | Chamrosh | Persian | Chimerae, Skyborne | Nature, Air | Uncommon | Wild (seed lure) | Gardener: scatters seeds into empty plots | Dog body with an eagle's head and wings | 1.0 |
-| Chimera | Greek | Chimerae | Fire, Earth | Rare | Combo: Guardians × Dragonkin (Fire) | Three heads with three moods; happiest when all agree | Lion body, goat head on its back, serpent tail | 1.0 |
-| Pixiu | Chinese | Chimerae, Guardians | Metal, Earth | Rare | Combo: Komainu × any Skyborne plus a Gleam offering | A living piggy bank: feed it Gleam and it returns more over time | Winged, horned lion-like beast with a curled mane | 1.0 |
-| Opinicus | English heraldry | Chimerae, Guardians | Earth, Air | Uncommon | Breeding | Vain: loves grooming and strikes poses | Eagle head, lion body and forelegs, short tail | Later |
+| Chimera | Greek | Chimerae | Fire, Earth | Rare | Combo: Guardians × Dragonkin (Fire); rare Peddler egg | Three heads with three moods; happiest when all agree | Lion body, goat head on its back, serpent tail | 1.0 |
+| Pixiu | Chinese | Chimerae, Guardians | Metal, Earth | Rare | Combo: Komainu × any Skyborne plus a Gleam offering; rare visitor (a 1,000 Gleam offering as lure) | A living piggy bank: feed it Gleam and it returns more over time | Winged, horned lion-like beast with a curled mane | 1.0 |
+| Opinicus | English heraldry | Chimerae, Guardians | Earth, Air | Uncommon | Rare Peddler egg; then breeding | Vain: loves grooming and strikes poses | Eagle head, lion body and forelegs, short tail | Later |
 | Nue | Japanese | Chimerae, Guardians | Storm, Earth | Uncommon | Wild (stormy night) | An eerie night call that spooks others | Monkey face, tanuki body, tiger legs, snake tail | Later |
-| Serpopard | Ancient Egyptian art | Chimerae, Guardians | Earth, Nature | Uncommon | Breeding | Entwines its neck with its bonded partner's | Leopard with a long serpentine neck | Later |
+| Serpopard | Ancient Egyptian art | Chimerae, Guardians | Earth, Nature | Uncommon | Rare visitor (Dewberries lure, Ruins habitat); then breeding | Entwines its neck with its bonded partner's | Leopard with a long serpentine neck | Later |
 
 #### Hoofed
 | Species | Mythology | Families | Elements | Rarity | Obtained | Quirk | Look | Phase |
 |---|---|---|---|---|---|---|---|---|
 | Unicorn | European medieval bestiaries | Hoofed | Water, Nature, Frost | Rare | Wild (Moonbloom lure); breeding | Purifier: its horn cleanses water and can purify Corrupted creatures | Horse-like body, spiral horn, goat beard, cloven hooves (bestiary style) | MVP |
-| Bicorn | French medieval satire | Hoofed | Earth, Fire, Nature | Uncommon | Combo: Corrupted Unicorn × any Hoofed | **Idle-fed:** grows plumper the longer you leave it alone (the legend has it fattening on patient husbands) | Plump two-horned beast with a toothy grin | MVP |
+| Bicorn | French medieval satire | Hoofed | Earth, Fire, Nature | Uncommon | Combo: Corrupted Unicorn × any Hoofed; rare visitor (Honeyroot lure) after 2 h without a click | **Idle-fed:** grows plumper the longer you leave it alone (the legend has it fattening on patient husbands) | Plump two-horned beast with a toothy grin | MVP |
 | Al-Mi'raj | Arabic and Persian epic (*Iskandarnamah*) | Sprites, Hoofed | Earth, Nature | Common | Found egg; wild | Gets the zoomies; other creatures give it room | Yellow hare with a single black spiral horn | MVP |
-| Pegasus | Greek | Hoofed, Skyborne | Air, Water | Rare | Combo: Hoofed × Skyborne next to the pond | Where it stamps, a spring appears and waters nearby plots | Winged white horse | 1.0 |
+| Pegasus | Greek | Hoofed, Skyborne | Air, Water | Rare | Combo: Hoofed × Skyborne next to the pond; rare visitor at the Pond (Dewberries lure), most often on clear days | Where it stamps, a spring appears and waters nearby plots | Winged white horse | 1.0 |
 | Qilin (Kirin, Girin) | Chinese, Japanese, Korean | Hoofed, Guardians | Nature, Fire, Earth | Rare | **Appears on its own** once the Sanctuary's average happiness stays ≥ 80% for 7 days | Walks above the grass without bending it; brings fortune | Deer-like body, scales, single antler, flame-like mane | 1.0 |
 | Shadhavar | Persian | Hoofed | Air, Nature | Uncommon | Wild (windy day) | Its hollow horn plays music in the wind (an ambient music source) | Gazelle with a branching, hollow horn | 1.0 |
 | Baku | Japanese (from the Chinese *mo*) | Hoofed, Sprites | Earth, Air | Uncommon | Wild (Lullaby Poppy lure, at night) | **Eats nightmares:** collects Dream Dust while you leave the game alone. The longer you're busy with other work, the more it gathers | Tapir-ish, elephant trunk, tiger legs, ox tail | 1.0 |
-| Karkadann | Persian and Arabian | Hoofed | Earth, Metal | Uncommon | Breeding | Fierce, but calms down with a Skyborne friend singing nearby | Rhino-like with one huge curved horn | Later |
-| Indrik | Slavic | Hoofed, Deepborn | Water, Earth | Rare | Breeding | "Father of all beasts": everyone is calmer near it | Bull-horse with one great horn | Later |
+| Karkadann | Persian and Arabian | Hoofed | Earth, Metal | Uncommon | Rare visitor while 2+ Skyborne are on the strip (birdsong); then breeding | Fierce, but calms down with a Skyborne friend singing nearby | Rhino-like with one huge curved horn | Later |
+| Indrik | Slavic | Hoofed, Deepborn | Water, Earth | Rare | Rare visitor at the Pond (Tidekelp lure); then breeding | "Father of all beasts": everyone is calmer near it | Bull-horse with one great horn | Later |
 | Camahueto | Chilote (Chile) | Hoofed, Deepborn | Water, Earth | Uncommon | Found egg (shore) | Charges off to the sea as an Adult and moves to the Pond | Calf with one golden horn | Later |
 | Ceryneian Hind | Greek | Hoofed | Metal, Nature | Rare | Event: autumn visitor | Too fast to chase; it has to be lured | Golden antlers, bronze hooves | Later |
 
 #### Guardians
 | Species | Mythology | Families | Elements | Rarity | Obtained | Quirk | Look | Phase |
 |---|---|---|---|---|---|---|---|---|
-| Nine-tailed Fox (Kitsune, Huli jing, Gumiho) | Japanese, Chinese, Korean | Guardians, Sprites | Fire, Nature, Frost | Rare | Combo: Guardians × Sprites at night under a full moon | **Gains tails with age and bond** (1 → 9 as a max-bond Elder); sometimes disguises itself as another creature | Fox with foxfire wisps | 1.0 |
+| Nine-tailed Fox (Kitsune, Huli jing, Gumiho) | Japanese, Chinese, Korean | Guardians, Sprites | Fire, Nature, Frost | Rare | Combo: Guardians × Sprites at night under a full moon; rare visitor (Sunwheat lure), most often on full-moon nights | **Gains tails with age and bond** (1 → 9 as a max-bond Elder); sometimes disguises itself as another creature | Fox with foxfire wisps | 1.0 |
 | Komainu (Shisa, guardian lions) | Japanese, Okinawan, Chinese | Guardians | Earth, Fire | Uncommon | Found egg | Comes in open-mouth and closed-mouth forms; a bonded pair guards the Sanctuary | Curly-maned lion-dog | 1.0 |
 | Raijū | Japanese | Guardians | Storm | Uncommon | Event: thunderstorm | Curls up during storms; sparks when petted | Wolf/cat-like beast with lightning-blue fur | 1.0 |
 | Cadejo | Central American | Guardians | Fire, Earth | Uncommon | Wild (night) | **Always hatches Radiant (white, protective) or Corrupted (black, trickster)**, as in the folklore | Shaggy dog with glowing eyes and goat hooves | 1.0 |
-| Simargl | Slavic | Guardians, Skyborne | Nature, Fire | Uncommon | Breeding | Garden guard: keeps pests off the plots | Winged dog-lion | 1.0 |
+| Simargl | Slavic | Guardians, Skyborne | Nature, Fire | Uncommon | Rare visitor once every garden plot is planted; then breeding | Garden guard: keeps pests off the plots | Winged dog-lion | 1.0 |
 | Tanuki (bake-danuki) | Japanese | Guardians, Sprites | Nature, Earth | Common | Found egg | Shapeshifts with a leaf on its head; drums its belly | Raccoon dog (with a straw hat as an Adult) | 1.0 |
-| Haetae (Xiezhi) | Korean, Chinese | Guardians | Water, Earth | Uncommon | Breeding | Justice beast: breaks up squabbles and prevents fire accidents | Lion-like, single horn, bell collar | Later |
+| Haetae (Xiezhi) | Korean, Chinese | Guardians | Water, Earth | Uncommon | Rare Peddler egg; then breeding | Justice beast: breaks up squabbles and prevents fire accidents | Lion-like, single horn, bell collar | Later |
 | Cù-sìth | Scottish | Guardians | Nature, Frost | Uncommon | Wild (misty morning) | Barks three times as a (harmless) notification sound | Huge, shaggy, green hound | Later |
 | Cait-sìth | Scottish and Irish | Guardians, Sprites | Nature, Frost | Uncommon | Event: late October | Keeps watch at night; mischievous around Samhain | Black cat the size of a dog, with a white chest spot | Later |
-| Nemean Lion | Greek | Guardians | Metal, Earth | Rare | Combo: Guardians in a Ruins habitat plus Metal food | Never gets sick; only its own claws can groom it | Golden lion with a gleaming hide | Later |
+| Nemean Lion | Greek | Guardians | Metal, Earth | Rare | Combo: Guardians in a Ruins habitat plus Metal food; rare visitor (Iron Bean lure, Ruins habitat) | Never gets sick; only its own claws can groom it | Golden lion with a gleaming hide | Later |
 | Bulgae | Korean | Guardians | Fire, Frost | Rare | Event: eclipse (real calendar) | Chases the sun and moon; naps in shadow | Dark-furred fire dog with ember paws | Later |
-| Ammit | Egyptian | Guardians, Deepborn | Earth, Water | Rare | Breeding | Eats spoiled leftovers, turning them into fertiliser | Crocodile head, lion front, hippo rear | Later |
+| Ammit | Egyptian | Guardians, Deepborn | Earth, Water | Rare | Rare visitor at dusk in a Ruins habitat (Iron Bean lure); then breeding | Eats spoiled leftovers, turning them into fertiliser | Crocodile head, lion front, hippo rear | Later |
 
 #### Deepborn
 | Species | Mythology | Families | Elements | Rarity | Obtained | Quirk | Look | Phase |
@@ -247,8 +247,8 @@ Two creatures can breed if they share at least one family. A few special combos 
 | Kelpie | Scottish | Deepborn, Hoofed | Water, Frost | Uncommon | **Starter** | Tries to coax others into the pond; they come back damp and cross | Horse with a dripping seaweed mane | MVP |
 | Hippocampus | Greek | Deepborn, Hoofed | Water | Common | Found egg (pond) | Surfs and splashes | Horse front, fish tail | 1.0 |
 | Namazu | Japanese | Deepborn | Earth, Water | Uncommon | Wild (pond) | When restless, the whole strip trembles a little (can be turned off) | Giant whiskered catfish | 1.0 |
-| Kraken | Norse | Deepborn | Water, Frost | Epic | Combo: Deepborn × Deepborn at new moon | **Lives below the screen edge:** only its tentacles reach up into the strip | Enormous squid | 1.0 |
-| Makara ⚠ | Hindu and Buddhist (South and Southeast Asia) | Deepborn | Water, Earth | Rare | Breeding | Lazes at the pond edge and sprays plants with its trunk | Crocodile jaws, elephant trunk, fish tail | Later |
+| Kraken | Norse | Deepborn | Water, Frost | Epic | Combo: Deepborn × Deepborn at new moon; rare visitor at the Pond (Pond fish lure), most often at new moon | **Lives below the screen edge:** only its tentacles reach up into the strip | Enormous squid | 1.0 |
+| Makara ⚠ | Hindu and Buddhist (South and Southeast Asia) | Deepborn | Water, Earth | Rare | Rare visitor at the Pond (Sacred Lotus lure); then breeding | Lazes at the pond edge and sprays plants with its trunk | Crocodile jaws, elephant trunk, fish tail | Later |
 | Encantado | Amazonian | Deepborn, Sprites | Water | Uncommon | Event: festival nights | Loves music and parties; disappears at dawn | Pink river dolphin | Later |
 | Afanc | Welsh | Deepborn | Water, Earth | Common | Found egg | Builds little dams (free decor) | Beaver-crocodile | Later |
 | Selkie (seal form) | Scottish, Irish, Norse | Deepborn | Water, Frost | Uncommon | Wild (shore) | Hides its "skin", a collectible you can find | Grey seal with soulful eyes | Later |
@@ -664,7 +664,12 @@ Lures work much like Neko Atsume's food bowls, but with trust and conditions add
 4. At full trust it leaves a **gift**: an egg of its species (25%), seeds, materials or a Gleam pouch.
 5. Visitors you've already met get a bestiary page, which shows their conditions as hints.
 
-Wild visits are also the non-breeding route for every breedable species (Q36). Combo species turn up at lower odds than their combo would give.
+**Rare routes (Q36, F5).** The 25 species that would otherwise need breeding (the combo species, plus a few with no wild source) also come without breeding, but more slowly:
+- **Rare visitor:** its roll weight is a quarter of an ordinary visitor of the same rarity, and at full trust it leaves its egg 10% of the time instead of 25%.
+- **Rare Peddler egg:** each Peddler visit has a 5% chance to stock one, and it costs Stardust.
+- **Target:** on average, the rare route takes about **3× as long** as breeding the species with the right parents and conditions. The balance sim checks this for every one of the 25.
+- **No control:** a rare-route egg rolls its element, aspect and color like any wild egg. Breeding stays the way to aim for a particular creature.
+- Once you own one, you can breed more of it as usual.
 
 ### 11.2 Calendar, clock and weather
 - **Time of day:** by default the local system clock drives sky color, sleep times, sunrise and night creatures, and when the star sky shows. Since nothing happens while the game is closed, someone who only plays during the day would never see night. So (F1):
@@ -699,7 +704,7 @@ Tags: **Core** = needed for the MVP, **Planned** = for 1.0, **Stretch** = maybe 
 | System | Summary | Tag |
 |---|---|---|
 | **Economy** | **Gleam** (soft currency): idle drops (more when happy), selling, visitor gifts. **Essence** (one per element): dropped by creatures of that element; for upgrades and incense. **Stardust**: elders, achievements, bestiary milestones, Celestial drops; for big unlocks. **Materials**: feathers, scales, shed horns, gem shards; for decor and items. | Core (Gleam), Planned (rest) |
-| **Peddler** | A travelling merchant who visits every 3–6 hours of play time with rotating stock: seeds, lures, Common/Uncommon eggs, recipe scrolls, decor. Buys your surplus. | Core |
+| **Peddler** | A travelling merchant who visits every 3–6 hours of play time with rotating stock: seeds, lures, Common/Uncommon eggs, recipe scrolls, decor, and sometimes a rare egg (5% per visit, for Stardust; §11.1). Buys your surplus. | Core |
 | **Upgrades** | Strip capacity, incubators, nests, plots, auto-feeder and trough, kitchen slots, habitats, Gene Lens, Lucky Nest, Peddler visit frequency. | Core |
 | **Inventory** | Stackable items plus a separate egg list; 6-slot hotbar on the strip. | Core |
 | **Habitats and decor** | Strip segments with a biome each; decor slots per segment (mood bonuses, interactions such as a perch, bath or toy). | Core (biomes), Planned (decor) |

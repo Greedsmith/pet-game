@@ -732,7 +732,7 @@ M0 measures the baseline (an empty transparent window) on your machine; M2 and M
 - `test_12_names`: default lists load; player edits persist; reset brings back the default list
 
 **Tools:**
-- `tools/balance_sim.gd` + `run_balance.sh`: simulates player profiles ("office worker: on 8 h a day, a check every 45 min", "evening player: 2 h", "always on: 16 h", "weekend only"). Only the hours the game is open count. It reports time to the first Adult, the first breeding, the first awakening and the first rare color.
+- `tools/balance_sim.gd` + `run_balance.sh`: simulates player profiles ("office worker: on 8 h a day, a check every 45 min", "evening player: 2 h", "always on: 16 h", "weekend only"). Only the hours the game is open count. It reports time to the first Adult, the first breeding, the first awakening and the first rare color. It also checks the rare routes (Q36, F5): for each of the 25 species that would otherwise need breeding, the rare route should take about 3× as long as breeding it.
 - `tools/VariantGallery.tscn`: every element × aspect × color for one species on one screen.
 - Screenshot tools for the strip and the Journal, the same idea as your `ui_screenshots`.
 

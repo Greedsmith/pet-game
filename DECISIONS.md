@@ -82,10 +82,10 @@ The decision log for Mytho's Nest. Newest sections go at the bottom. The design 
 | 68 | No telemetry; local logs only |
 
 ### Follow-ups raised by these answers
-These are in [docs/questions.md](docs/questions.md) (F1–F6). Until you answer, their defaults apply:
+These are in [docs/questions.md](docs/questions.md) (F1–F6). F5 is answered; for the rest, the defaults apply until you answer:
 - **F1:** Day/night follows the real clock, so a day-only player never sees night. Night-favoured content is never night-only, a Moon Lantern makes the strip count as night, and a setting offers an in-game day cycle instead.
 - **F2:** If you switch off a mythology (or sensitive creatures) after you already own those creatures, they move to the hall and are hidden. They're never deleted, and they come back when you switch it on again.
 - **F3:** A species from several mythologies (such as the Nine-tailed Fox) stays available if *any* of its mythologies is on.
 - **F4:** Sacred plants follow the same sensitive and mythology settings as creatures.
-- **F5:** Because breeding is optional, every breedable species gets a non-breeding route (combo species at lower odds).
+- **F5 (answered 2026-12-18):** All 25 species that could only be bred now also come as a rare visitor or a rare Peddler egg, at lower odds than breeding (about 3× as long on average; game design §11.1, "Rare routes").
 - **F6:** Time keeps running while the game is minimised (it's still open), but not while the computer is asleep.
