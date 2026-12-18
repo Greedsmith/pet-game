@@ -5,11 +5,14 @@ Godot's DisplayServer.window_set_mouse_passthrough() sets an XShape *input*
 region on X11. This reads it back from the X server, so we know clicks really
 pass through the empty parts of the strip.
 
-Usage: m0_x11_probe.py <window-id> [x,y ...] [--sticky] [--skip-taskbar]
+Usage: m0_x11_probe.py <window-id> [x,y ...] [--sticky] [--skip-taskbar] [--no-focus] [--minimize]
 Points are in window pixels; each is reported as CLICKS or PASSES.
 --sticky asks the window manager to show the window on every workspace
 (_NET_WM_STATE_STICKY plus _NET_WM_DESKTOP = all), the way a pager would.
 --skip-taskbar asks to leave the window out of the dock and Alt-Tab.
+--no-focus sets the ICCCM input hint to False, so the window manager never
+gives the window keyboard focus (Godot sets no WM_HINTS, which means True).
+--minimize asks the window manager to minimise it (to test the game's guard).
 Godot can't do either itself; M0 uses them to check that GNOME accepts them.
 """
 import ctypes
@@ -56,6 +59,24 @@ def send_wm_message(x11, display, window, name, values):
     x11.XSendEvent(display, root, 0, SUBSTRUCTURE_NOTIFY | SUBSTRUCTURE_REDIRECT, ctypes.byref(event))
 
 
+INPUT_HINT = 1
+ICONIC_STATE = 3
+
+
+class XWMHints(ctypes.Structure):
+    _fields_ = [
+        ("flags", ctypes.c_long),
+        ("input", ctypes.c_int),
+        ("initial_state", ctypes.c_int),
+        ("icon_pixmap", ctypes.c_ulong),
+        ("icon_window", ctypes.c_ulong),
+        ("icon_x", ctypes.c_int),
+        ("icon_y", ctypes.c_int),
+        ("icon_mask", ctypes.c_ulong),
+        ("window_group", ctypes.c_ulong),
+    ]
+
+
 class XRectangle(ctypes.Structure):
     _fields_ = [
         ("x", ctypes.c_short),
@@ -73,6 +94,8 @@ def main() -> int:
     flags = [a for a in sys.argv[2:] if a.startswith("--")]
     sticky = "--sticky" in flags
     skip_taskbar = "--skip-taskbar" in flags
+    no_focus = "--no-focus" in flags
+    minimize = "--minimize" in flags
     points = [tuple(int(v) for v in p.split(",")) for p in sys.argv[2:] if not p.startswith("--")]
 
     x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
@@ -87,6 +110,7 @@ def main() -> int:
     x11.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
     x11.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.c_void_p]
     x11.XFlush.argtypes = [ctypes.c_void_p]
+    x11.XSetWMHints.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(XWMHints)]
     xext.XShapeGetRectangles.restype = ctypes.POINTER(XRectangle)
     xext.XShapeGetRectangles.argtypes = [
         ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int,
@@ -109,6 +133,17 @@ def main() -> int:
         send_wm_message(x11, display, window, "_NET_WM_STATE", [1, taskbar, pager, 2, 0])
         x11.XFlush(display)
         print("skip-taskbar requested")
+    if no_focus:
+        hints = XWMHints()
+        hints.flags = INPUT_HINT
+        hints.input = 0
+        x11.XSetWMHints(display, window, ctypes.byref(hints))
+        x11.XFlush(display)
+        print("no-focus hint set")
+    if minimize:
+        send_wm_message(x11, display, window, "WM_CHANGE_STATE", [ICONIC_STATE, 0, 0, 0, 0])
+        x11.XFlush(display)
+        print("minimise requested")
     count = ctypes.c_int(0)
     ordering = ctypes.c_int(0)
     rects_ptr = xext.XShapeGetRectangles(display, window, SHAPE_INPUT, ctypes.byref(count), ctypes.byref(ordering))

@@ -32,6 +32,10 @@ const FPS_IDLE: int = 12
 const REASSERT_ON_TOP_SECONDS: float = 30.0
 ## Monitors can change (docking, resolution); re-check placement this often.
 const RELAYOUT_CHECK_SECONDS: float = 10.0
+## The strip has no dock or Alt-Tab entry, so if something minimises, maximises
+## or moves it, nothing could bring it back. M0: you saw it vanish once. The
+## guard puts it back; it's a round trip to the X server, so not every frame.
+const GUARD_SECONDS: float = 3.0
 ## Extra art pixels around clickable things, so edges aren't fiddly.
 const PASSTHROUGH_MARGIN: float = 1.0
 ## Clickable blocks snap outwards to this grid (art pixels). M0 measured each
@@ -54,11 +58,14 @@ var virtual_polygon: PackedVector2Array = PackedVector2Array()
 var passthrough_updates: int = 0
 var on_top_reasserts: int = 0
 var relayouts: int = 0
+var guard_restores: int = 0
 
 var _physical_polygon: PackedVector2Array = PackedVector2Array()
 var _mouse_inside: bool = false
 var _reassert_timer: float = 0.0
 var _relayout_timer: float = 0.0
+var _guard_timer: float = 0.0
+var _last_relayout_msec: int = 0
 var _screen_signature: String = ""
 
 
@@ -83,9 +90,12 @@ func _ready() -> void:
 		get_viewport().transparent_bg = false
 	else:
 		win.set_flag(Window.FLAG_NO_FOCUS, not options.has("focus"))
+		win.set_flag(Window.FLAG_MINIMIZE_DISABLED, true)
+		win.set_flag(Window.FLAG_MAXIMIZE_DISABLED, true)
 	win.mouse_entered.connect(_on_mouse_entered)
 	win.mouse_exited.connect(_on_mouse_exited)
 	win.focus_exited.connect(reassert_on_top)
+	win.focus_entered.connect(guard_window)
 	relayout()
 	_apply_fps()
 	_schedule_m0_outputs()
@@ -96,6 +106,10 @@ func _process(delta: float) -> void:
 	if _reassert_timer >= REASSERT_ON_TOP_SECONDS:
 		_reassert_timer = 0.0
 		reassert_on_top()
+	_guard_timer += delta
+	if _guard_timer >= GUARD_SECONDS:
+		_guard_timer = 0.0
+		guard_window()
 	_relayout_timer += delta
 	if _relayout_timer >= RELAYOUT_CHECK_SECONDS:
 		_relayout_timer = 0.0
@@ -128,6 +142,7 @@ func relayout() -> void:
 	win.position = strip_rect.position
 	_physical_polygon = PackedVector2Array()
 	_screen_signature = _current_screen_signature()
+	_last_relayout_msec = Time.get_ticks_msec()
 	relayouts += 1
 	layout_changed.emit()
 
@@ -175,6 +190,31 @@ func set_fps_pin(value: int) -> void:
 	_apply_fps()
 
 
+## Undoes anything that would lose the strip: minimised, maximised or
+## fullscreen, or moved or resized away from its place.
+func guard_window() -> void:
+	if not enabled or windowed or Time.get_ticks_msec() - _last_relayout_msec < 2000:
+		return
+	var what: Array[String] = []
+	var mode := DisplayServer.window_get_mode()
+	if mode != DisplayServer.WINDOW_MODE_WINDOWED:
+		what.append("mode %d" % mode)
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		# On GNOME/X11, set_mode alone doesn't un-minimise (M0); an activation
+		# request (_NET_ACTIVE_WINDOW) does.
+		DisplayServer.window_move_to_foreground()
+	var pos := DisplayServer.window_get_position()
+	var size := DisplayServer.window_get_size()
+	if pos != strip_rect.position or size != strip_rect.size:
+		what.append("rect %s %s" % [pos, size])
+		DisplayServer.window_set_size(strip_rect.size)
+		DisplayServer.window_set_position(strip_rect.position)
+	if not what.is_empty():
+		guard_restores += 1
+		print("WindowManager: put the strip back (%s)" % ", ".join(what))
+		reassert_on_top()
+
+
 func reassert_on_top() -> void:
 	if not enabled or windowed:
 		return
@@ -209,6 +249,9 @@ func report() -> Dictionary:
 		"passthrough": passthrough_enabled,
 		"passthrough_points": _physical_polygon.size(),
 		"passthrough_updates": passthrough_updates,
+		"guard_restores": guard_restores,
+		"minimize_disabled": DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MINIMIZE_DISABLED),
+		"maximize_disabled": DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_MAXIMIZE_DISABLED),
 		"fps": Engine.get_frames_per_second(),
 		"max_fps": Engine.max_fps,
 		"vsync": DisplayServer.window_get_vsync_mode(),

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # M0 hands-on check: starts the strip the way the finished game should behave
-# on Linux/X11, including the two things Godot can't do on its own yet:
-# showing on every workspace and staying out of the dock and Alt-Tab
+# on Linux/X11, including the three things Godot can't do on its own yet:
+# showing on every workspace, staying out of the dock and Alt-Tab, and never
+# taking keyboard focus
 # (applied from outside with tools/m0_x11_probe.py).
 #
 # Usage: tools/m0_try.sh [game options...]   e.g. tools/m0_try.sh --focus
@@ -22,9 +23,9 @@ for _ in $(seq 1 50); do
 	sleep 0.2
 done
 if [ -n "$wid" ]; then
-	python3 -I tools/m0_x11_probe.py "$wid" --sticky --skip-taskbar >/dev/null
-	echo "Strip running (window $wid): on every workspace, hidden from the dock and Alt-Tab."
+	python3 -I tools/m0_x11_probe.py "$wid" --sticky --skip-taskbar --no-focus >/dev/null
+	echo "Strip running (window $wid): on every workspace, hidden from the dock and Alt-Tab, never takes focus."
 else
-	echo "Couldn't find the strip's X11 window; it runs without the workspace and dock fixes."
+	echo "Couldn't find the strip's X11 window; it runs without the workspace, dock and focus fixes."
 fi
 wait "$pid"
