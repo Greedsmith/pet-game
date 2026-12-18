@@ -1,13 +1,14 @@
 class_name DefaultFoods
 extends RefCounted
-## Food table. M1 has two basic foods and an unlimited supply (no inventory
-## yet); the garden (M5) and the economy (M2) make food something you grow.
+## Food table. Until the garden (M5) these come from the pond (fish), your
+## starting stock and the Peddler; you hold them in the inventory.
 
 
 static func build() -> Array[FoodData]:
 	var out: Array[FoodData] = []
 	out.append(_food(&"pond_fish", "Pond fish", "Caught at the pond. Basic food for fish and meat eaters.", &"fish", 40.0))
 	out.append(_food(&"sunwheat", "Sunwheat", "A quick-growing grain. Basic food for grain eaters.", &"grain", 30.0))
+	out.append(_food(&"ember_pepper", "Ember pepper", "A fiery little pepper. Fire-loving creatures adore it.", &"spice", 20.0))
 	var herb := _food(&"healing_herb", "Healing herb", "A bitter leaf that helps a sick creature get well.", &"herb", 0.0)
 	herb.category = &"medicine"
 	herb.restores = {&"health": 40.0}

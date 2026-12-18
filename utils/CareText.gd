@@ -6,6 +6,7 @@ extends RefCounted
 const REFUSALS: Dictionary[StringName, String] = {
 	&"full": "Not hungry",
 	&"well": "Not sick",
+	&"none": "None left",
 	&"tired": "Too tired",
 	&"again": "Not again yet",
 	&"sick": "Feeling sick",

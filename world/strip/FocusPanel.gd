@@ -41,6 +41,10 @@ const METER_COLORS: Dictionary[StringName, Color] = {
 const PORTRAIT_FEET := Vector2(33, 36)
 const PORTRAIT_RANGE: float = 8.0
 const PORTRAIT_SCALE: float = 2.0
+## Room above the portrait's feet, and how much a creature's head, horns and
+## flames add above its body (art pixels).
+const PORTRAIT_ROOM: float = 33.0
+const PORTRAIT_HEADROOM: float = 8.0
 
 const OUTLINE := Color("1d2a2c")
 const BODY := Color("3e7d78")
@@ -85,6 +89,10 @@ func _ready() -> void:
 	# The screen's own drawing is the mask: the creature never spills out.
 	_screen.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	_screen.draw.connect(_draw_screen)
+	InventoryState.items_changed.connect(func(_id: StringName, _qty: int) -> void:
+		queue_redraw()
+		if _hover_slot >= 0:
+			_label = _slot_label(_hover_slot))
 	add_child(_screen)
 	_egg = IncubatorView.new()
 	_egg.scale = Vector2(PORTRAIT_SCALE, PORTRAIT_SCALE)
@@ -123,6 +131,14 @@ func show_creature(id: String) -> void:
 	sync()
 
 
+## The portrait's zoom: 2× when it fits the screen, otherwise the largest
+## step of one screen pixel that does (so it stays crisp), at least 1×.
+func portrait_scale(body_height: float) -> float:
+	var step := 1.0 / maxf(1.0, WindowManager.pixel_scale)
+	var fit := floorf(PORTRAIT_ROOM / (body_height + PORTRAIT_HEADROOM) / step) * step
+	return clampf(fit, 1.0, PORTRAIT_SCALE)
+
+
 ## Re-reads the shown creature's state. Cheap; call it when it changes.
 func sync() -> void:
 	var c := CreatureState.get_creature(creature_id)
@@ -137,6 +153,8 @@ func sync() -> void:
 			mood = &"happy"
 		if _portrait != null:
 			_portrait.sync()
+			var zoom := portrait_scale(_portrait.body_size.y)
+			_portrait.scale = Vector2(zoom, zoom)
 	if _changed(needs) or mood != _mood:
 		_mood = mood
 		queue_redraw()
@@ -205,10 +223,7 @@ func is_enabled(action: StringName) -> bool:
 
 ## The hotbar's items, left to right (&"" for an empty slot).
 func hotbar_items() -> Array[StringName]:
-	var out: Array[StringName] = []
-	for id: StringName in ContentDB.foods.keys():
-		if out.size() < SLOTS:
-			out.append(id)
+	var out: Array[StringName] = InventoryState.hotbar.slice(0, SLOTS)
 	while out.size() < SLOTS:
 		out.append(&"")
 	return out
@@ -305,7 +320,9 @@ func _draw_slot(i: int, item: StringName) -> void:
 	draw_rect(r, edge)
 	draw_rect(r.grow(-1), SLOT_BG.lightened(0.15) if i == _hover_slot else SLOT_BG)
 	if item != &"":
-		PixelIcons.draw_item(self, item, r.position + Vector2(0.5, 0.5))
+		var qty := InventoryState.count(item)
+		PixelIcons.draw_item(self, item, r.position + Vector2(0.5, 0.5), 1.0 if qty > 0 else 0.3)
+		PixelIcons.draw_number(self, qty, r.end - Vector2(1, 1), Color("fff6dd") if qty > 0 else Color(1, 1, 1, 0.4))
 
 
 ## The screen's background (also its clip mask): a pale glass with faint
@@ -364,7 +381,7 @@ func _slot_label(i: int) -> String:
 	if item == &"":
 		return "Empty slot"
 	var food := ContentDB.get_food(item)
-	return food.display_name if food != null else String(item)
+	return "%s ×%d" % [food.display_name if food != null else String(item), InventoryState.count(item)]
 
 
 ## A rectangle with its corners cut by `r` steps (pixel-art rounding).

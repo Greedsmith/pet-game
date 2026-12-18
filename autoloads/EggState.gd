@@ -1,6 +1,9 @@
 extends Node
-## Eggs and incubators (technical design §5.5, "Egg incubation"). M1: one
-## incubator, no warmth or chilling yet; an egg can never be lost.
+## Eggs and incubators (technical design §5.5, "Egg incubation"). One
+## incubator for now; the incubator keeps its egg warm (chilling isn't used
+## yet), and an egg can never be lost. Eggs you buy wait in storage and move
+## into the incubator by themselves when it's free. An awake Salamander on
+## the strip warms the incubator: eggs hatch 25% faster.
 
 signal egg_added(id: String)
 signal egg_changed(id: String)
@@ -8,6 +11,7 @@ signal egg_ready(id: String)
 signal egg_hatched(egg_id: String, creature_id: String)
 
 const ROUNDING_HOURS: float = 1e-9
+const SALAMANDER_WARMTH: float = 1.25
 
 var eggs: Dictionary[String, EggInstance] = {}
 var incubators: int = 1
@@ -73,12 +77,13 @@ func egg_in_incubator(index: int) -> EggInstance:
 
 func advance(dt: float) -> void:
 	var to_hatch: Array[String] = []
+	var rate := incubation_rate()
 	for e: EggInstance in eggs.values():
 		if e.state == Enums.EggState.READY and auto_hatch:
 			to_hatch.append(e.id)
 		if e.state != Enums.EggState.INCUBATING:
 			continue
-		e.progress_hours = minf(e.needed_hours, e.progress_hours + dt / 3600.0)
+		e.progress_hours = minf(e.needed_hours, e.progress_hours + dt / 3600.0 * rate)
 		# Tolerates float rounding: 30 one-minute ticks sum to just under 0.5 h.
 		if e.progress_hours >= e.needed_hours - ROUNDING_HOURS:
 			e.progress_hours = e.needed_hours
@@ -97,7 +102,33 @@ func hatch(id: String) -> String:
 	var c := CreatureState.add_from_egg(e)
 	eggs.erase(id)
 	egg_hatched.emit(id, c.id)
+	_fill_incubators()
 	return c.id
+
+
+## How fast incubation runs now: ×1.25 while a Salamander is awake on the strip.
+func incubation_rate() -> float:
+	for id: String in CreatureState.active_ids():
+		var c := CreatureState.get_creature(id)
+		if c.species_id == &"salamander" and c.activity != Enums.Activity.SLEEP:
+			return SALAMANDER_WARMTH
+	return 1.0
+
+
+## Eggs waiting in storage, oldest first.
+func stored_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in ids():
+		if eggs[id].state == Enums.EggState.STORED:
+			out.append(id)
+	return out
+
+
+## Moves stored eggs into free incubators, oldest first.
+func _fill_incubators() -> void:
+	for id: String in stored_ids():
+		if not incubate(id):
+			return
 
 
 ## Growth hours of incubation left.

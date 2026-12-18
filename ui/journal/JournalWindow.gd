@@ -1,8 +1,9 @@
 class_name JournalWindow
 extends Window
-## The Keeper's Journal (minimal M1 version): a normal OS window. Shows the
-## incubator and every creature with its stage, growth and needs; feed, pet,
-## hatch and rename from here too. Closing it only hides it. Hidden, it does
+## The Keeper's Journal (minimal version until M4): a normal OS window. Shows
+## the incubator, every creature (stage, growth, needs, personality, where it
+## lives), the pantry and the Peddler; care, hatch, rename, move creatures
+## and trade from here too. Closing it only hides it. Hidden, it does
 ## no work (M0 lesson).
 ##
 ## Keyboard: with the Linux helper the Journal never takes keyboard focus, so
@@ -28,6 +29,7 @@ var _clock_label: Label
 var _save_label: Label
 var _egg_box: VBoxContainer
 var _creature_box: VBoxContainer
+var _shop: JournalShop
 var _cards: Dictionary[String, Dictionary] = {}
 var _egg_rows: Dictionary[String, Dictionary] = {}
 var _refresh_timer: float = 0.0
@@ -83,6 +85,8 @@ func _ready() -> void:
 	_creature_box = VBoxContainer.new()
 	_creature_box.add_theme_constant_override("separation", 10)
 	_rows.add_child(_creature_box)
+	_shop = JournalShop.new()
+	_rows.add_child(_shop)
 	var footer := HBoxContainer.new()
 	column.add_child(footer)
 	_save_label = Label.new()
@@ -121,6 +125,12 @@ func open(ui_scale: int, focus_creature: String = "") -> void:
 	if focus_creature != "" and _cards.has(focus_creature):
 		var card: Control = _cards[focus_creature]["card"]
 		_scroll.ensure_control_visible.call_deferred(card)
+
+
+## Scrolls to the pantry and the Peddler's stall.
+func show_peddler() -> void:
+	_shop.refresh()
+	_scroll.ensure_control_visible.call_deferred(_shop)
 
 
 ## Hides the Journal (Godot destroys its OS window until it opens again).
@@ -255,6 +265,8 @@ func _add_card(id: String) -> void:
 	var kind := Label.new()
 	kind.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	kind.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	kind.custom_minimum_size.x = 60
 	top.add_child(kind)
 	var stage_bar := _bar(Color("7fae5a"))
 	column.add_child(stage_bar)
@@ -289,15 +301,36 @@ func _add_card(id: String) -> void:
 		personality.append("%s (%s)" % [Traits.display_name(t), Traits.DESCRIPTIONS.get(t, "").trim_suffix(".").to_lower()])
 	about.text = "%s. From %s myth. Hatched %s." % [" and ".join(personality) if not personality.is_empty() else "No traits", species.origin_label if species != null else "unknown", Time.get_date_string_from_unix_time(int(c.hatched_at_unix))]
 	column.add_child(about)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 6)
+	var place := HFlowContainer.new()
+	place.add_theme_constant_override("h_separation", 6)
+	place.add_theme_constant_override("v_separation", 4)
+	column.add_child(place)
+	var place_label := Label.new()
+	place_label.add_theme_font_size_override("font_size", 11)
+	place_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	place.add_child(place_label)
+	var move := _button("Move", func() -> void: CreatureState.move_to_segment(id, 1 - CreatureState.get_creature(id).segment_index))
+	place.add_child(move)
+	var hall := _button("Send to hall", func() -> void:
+		var here := CreatureState.get_creature(id)
+		if here.location == Enums.Location.HALL:
+			CreatureState.bring_to_strip(id)
+		else:
+			CreatureState.send_to_hall(id))
+	hall.tooltip_text = "The hall holds creatures in rest: nothing drains, nothing grows. The strip holds %d." % HabitatState.CAPACITY
+	place.add_child(hall)
+	var buttons := HFlowContainer.new()
+	buttons.add_theme_constant_override("h_separation", 6)
+	buttons.add_theme_constant_override("v_separation", 4)
 	column.add_child(buttons)
+	var feeds: Dictionary[StringName, Button] = {}
 	for food: FoodData in ContentDB.foods.values():
 		var food_id := food.id
 		var verb := "Give" if food.category == &"medicine" else "Feed"
 		var feed := _button("%s %s" % [verb, food.display_name.to_lower()], func() -> void: _feed(id, food_id))
 		feed.tooltip_text = food.description
 		buttons.add_child(feed)
+		feeds[food_id] = feed
 	buttons.add_child(_button("Pet", func() -> void: CreatureState.pet(id)))
 	buttons.add_child(_button("Play", func() -> void: _care(id, CreatureState.play(id))))
 	buttons.add_child(_button("Clean", func() -> void: _care(id, CreatureState.clean(id))))
@@ -306,7 +339,7 @@ func _add_card(id: String) -> void:
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(note)
 	_creature_box.add_child(card)
-	_cards[id] = {"card": card, "name": name_label, "rename": rename, "edit": name_edit, "save": save, "cancel": cancel, "kind": kind, "stage_bar": stage_bar, "growth": growth, "needs": bars, "note": note}
+	_cards[id] = {"card": card, "name": name_label, "rename": rename, "edit": name_edit, "save": save, "cancel": cancel, "kind": kind, "stage_bar": stage_bar, "growth": growth, "needs": bars, "note": note, "place": place_label, "move": move, "hall": hall, "feeds": feeds}
 
 
 # =============================================================================
@@ -329,10 +362,14 @@ func _refresh() -> void:
 		(row["bar"] as ProgressBar).value = egg.progress_hours / egg.needed_hours * 100.0
 		var ready := egg.state == Enums.EggState.READY
 		(row["hatch"] as Button).disabled = not ready
-		var real_seconds := EggState.hours_left(id) * 3600.0 / maxf(SimClock.speed, 0.001)
-		(row["status"] as Label).text = "Ready to hatch!" if ready else "%s left" % TimeText.duration(real_seconds)
+		var real_seconds := EggState.hours_left(id) * 3600.0 / maxf(SimClock.speed * EggState.incubation_rate(), 0.001)
+		if egg.state == Enums.EggState.STORED:
+			(row["status"] as Label).text = "Waiting its turn"
+		else:
+			(row["status"] as Label).text = "Ready to hatch!" if ready else "%s left" % TimeText.duration(real_seconds)
 	for id: String in _cards:
 		_refresh_card(id)
+	_shop.refresh()
 
 
 func _refresh_card(id: String) -> void:
@@ -360,6 +397,25 @@ func _refresh_card(id: String) -> void:
 		if c.sick:
 			starving += " Sick: growth is halved until it's well (food, cleaning, rest, a healing herb)."
 		growth_label.text = "Becomes %s %s in about %s of play at this rate (growth ×%.2f).%s" % [_article(next), next, TimeText.duration(real_seconds), rate, starving]
+	var biome := HabitatState.get_biome(c.segment_index)
+	var other := HabitatState.get_biome(1 - c.segment_index)
+	var in_hall := c.location == Enums.Location.HALL
+	if in_hall:
+		(card["place"] as Label).text = "Resting in the hall."
+	else:
+		(card["place"] as Label).text = "Lives in the %s%s." % [biome.display_name if biome != null else "?", " (feels at home)" if CreatureState.feels_at_home(id) else ""]
+	var move: Button = card["move"]
+	move.text = "Move to the %s" % (other.display_name if other != null else "?")
+	move.visible = not in_hall
+	var hall: Button = card["hall"]
+	hall.text = "Bring to the strip" if in_hall else "Send to hall"
+	hall.disabled = in_hall and CreatureState.strip_count() >= HabitatState.CAPACITY
+	var feeds: Dictionary[StringName, Button] = card["feeds"]
+	for food_id: StringName in feeds:
+		var food := ContentDB.get_food(food_id)
+		var verb := "Give" if food.category == &"medicine" else "Feed"
+		feeds[food_id].text = "%s %s (%d)" % [verb, food.display_name.to_lower(), InventoryState.count(food_id)]
+		feeds[food_id].disabled = InventoryState.count(food_id) <= 0 or in_hall
 	var bars: Dictionary[StringName, Array] = card["needs"]
 	for need: StringName in bars:
 		var value: float = c.needs.get(need, 0.0)

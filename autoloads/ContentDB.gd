@@ -7,6 +7,7 @@ const NAMES_DIR: String = "res://content/names/"
 
 var species: Dictionary[StringName, SpeciesData] = {}
 var foods: Dictionary[StringName, FoodData] = {}
+var biomes: Dictionary[StringName, BiomeData] = {}
 var _name_lists: Dictionary[StringName, PackedStringArray] = {}
 
 
@@ -21,6 +22,9 @@ func build() -> void:
 	foods.clear()
 	for f: FoodData in DefaultFoods.build():
 		foods[f.id] = f
+	biomes.clear()
+	for b: BiomeData in DefaultBiomes.build():
+		biomes[b.id] = b
 	_name_lists.clear()
 
 
@@ -30,6 +34,10 @@ func get_species(id: StringName) -> SpeciesData:
 
 func get_food(id: StringName) -> FoodData:
 	return foods.get(id, null)
+
+
+func get_biome(id: StringName) -> BiomeData:
+	return biomes.get(id, null)
 
 
 func is_available(_id: StringName) -> bool:

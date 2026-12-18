@@ -61,6 +61,7 @@ func test_feeding() -> void:
 func test_petting_has_a_cooldown() -> void:
 	var id := TestUtil.hatch_starter()
 	var c := CreatureState.get_creature(id)
+	c.traits.clear()  # an Affectionate or Grumpy one feels it more or less
 	c.needs[&"happiness"] = 50.0
 	check(CreatureState.pet(id), "first pet counts")
 	check_near(c.needs[&"happiness"], 62.0, "adds happiness")

@@ -74,6 +74,8 @@ func _step(dt: float) -> void:
 	sim_seconds += dt
 	CreatureState.advance(dt)
 	EggState.advance(dt)
+	HabitatState.advance(dt)
+	PeddlerState.advance(dt)
 	sim_advanced.emit(dt)
 
 

@@ -46,6 +46,17 @@ func _ready() -> void:
 	_focus_button = _add_button(row, "", _on_focus)
 	_fps_button = _add_button(row, "", _on_fps)
 	_speed_button = _add_button(row, "", _on_speed)
+	# Testing shortcuts for M2's economy.
+	var cheats := HBoxContainer.new()
+	cheats.add_theme_constant_override("separation", 2)
+	column.add_child(cheats)
+	_add_button(cheats, "Call the Peddler", func() -> void:
+		if not PeddlerState.is_here():
+			PeddlerState.arrive())
+	_add_button(cheats, "+50 Gleam", func() -> void: EconomyState.add_gleam(50))
+	_add_button(cheats, "Fill the pond", func() -> void:
+		HabitatState.pond_fish = HabitatState.POND_CAP
+		HabitatState.pond_changed.emit(HabitatState.pond_fish))
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 

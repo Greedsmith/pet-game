@@ -21,7 +21,8 @@ const ELDER_SLEEP_BONUS: float = 15.0
 const DAY_WAKE_AT: float = 95.0
 const NIGHT_WAKE_AT: float = 100.0
 const EAT_BELOW: float = 40.0
-const EAT_SECONDS: float = 20.0
+## Long enough to walk to the feeder and eat (the meal itself counts at once).
+const EAT_SECONDS: float = 45.0
 const BATHE_BELOW: float = 35.0
 const WATER_BATHE_BELOW: float = 60.0
 const PLAY_ENERGY_MIN: float = 30.0
@@ -32,6 +33,10 @@ const PLAY_SECONDS := Vector2(30.0, 60.0)
 ## Happiness per sim second while playing, and Cleanliness while bathing.
 const PLAY_HAPPINESS_RATE: float = 0.4
 const BATHE_RATE: float = 2.5
+## A bath lasts this long; the first BATHE_WALK seconds are the walk to the
+## pond, so the water only counts after that.
+const BATHE_SECONDS: float = 90.0
+const BATHE_WALK: float = 30.0
 
 
 ## A state its needs force on it, or -1. Ongoing forced states (Sick, Sulk)
@@ -84,7 +89,7 @@ static func choose(c: CreatureInstance, night: bool, options: Dictionary, rng: R
 	var bathe_below := WATER_BATHE_BELOW if options.get("water_lover", false) else BATHE_BELOW
 	if options.get("pond", false) and needs.get(&"cleanliness", 100.0) < bathe_below:
 		if rng.randf() < 0.5 * Traits.factor(c.traits, &"bathe_weight"):
-			return {"activity": Enums.Activity.BATHE, "seconds": 60.0}
+			return {"activity": Enums.Activity.BATHE, "seconds": BATHE_SECONDS}
 	if options.get("friend", false) and needs.get(&"energy", 0.0) >= PLAY_ENERGY_MIN and needs.get(&"happiness", 100.0) < PLAY_HAPPY_BELOW:
 		var chance := PLAY_CHANCE * Traits.factor(c.traits, &"play_weight")
 		if c.stage <= Enums.Stage.CHILD:

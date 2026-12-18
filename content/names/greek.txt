@@ -1,0 +1,22 @@
+# Default names for creatures from Greek, Scythian and Persian myths (one per line).
+# Players can edit their own copy in Settings (M7), with a reset to this list.
+Aster
+Kleon
+Ione
+Thalia
+Orion
+Xanthe
+Leander
+Phoebe
+Damon
+Melia
+Kyros
+Roxana
+Darius
+Atossa
+Argos
+Nysa
+Theron
+Ilia
+Zephyr
+Calla

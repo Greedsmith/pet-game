@@ -54,6 +54,11 @@ var pose: StringName = &"":
 			queue_redraw()
 ## Walking speed multiplier (traits).
 var speed_factor: float = 1.0
+## Somewhere to walk to and stay (the pond, the feeder); NAN when none.
+## It may lie outside the walking range; afterwards it walks back in.
+var target_x: float = NAN
+## The head's colour, if it differs from the body (a griffin's white head).
+var head_color: Color = Color(0, 0, 0, 0)
 ## &"" or &"hungry" / &"sad": a thought bubble above the head.
 var status_icon: StringName = &"":
 	set(value):
@@ -90,12 +95,13 @@ func setup(start_x: float, ground: float, sky: float, left: float, right: float,
 	_place()
 
 
+## The walking range. A creature outside it (moved to another habitat, back
+## from the pond) walks back in rather than jumping.
 func set_bounds(left: float, right: float) -> void:
 	_area_left = left
 	_area_right = right
 	min_x = left + body_size.x / 2.0
 	max_x = maxf(min_x, right - body_size.x / 2.0)
-	_x = clampf(_x, min_x, max_x)
 
 
 ## Call after changing body_size: re-fits the walking range.
@@ -143,16 +149,22 @@ func _process(delta: float) -> void:
 		if _play_timer >= PLAY_HOP_EVERY:
 			_play_timer = 0.0
 			_hop_left = HOP_SECONDS
-	var moving := not hovered and not stand_still and pose != &"sleep" and pose != &"stay"
-	if _pause_left > 0.0 and pose != &"play":
+	var pace := speed * speed_factor * (1.6 if pose == &"play" else (0.5 if pose == &"slow" else 1.0))
+	var moving := not hovered and not stand_still and pose != &"sleep" and pose != &"stay" and pose != &"bathe"
+	if not is_nan(target_x) and not stand_still and pose != &"sleep":
+		var dx := target_x - _x
+		if absf(dx) > 0.5:
+			_dir = signf(dx)
+			_x += _dir * minf(absf(dx), pace * delta)
+	elif _pause_left > 0.0 and pose != &"play":
 		_pause_left -= delta
 	elif moving:
-		var pace := speed * speed_factor * (1.6 if pose == &"play" else (0.5 if pose == &"slow" else 1.0))
 		_x += _dir * pace * delta
-		if _x <= min_x or _x >= max_x:
-			_x = clampf(_x, min_x, max_x)
-			_dir = -_dir
-		elif _rng.randf() < delta * 0.08:
+		if _x <= min_x and _dir < 0.0:
+			_dir = 1.0
+		elif _x >= max_x and _dir > 0.0:
+			_dir = -1.0
+		elif _x > min_x and _x < max_x and _rng.randf() < delta * 0.08:
 			_pause_left = _rng.randf_range(1.0, 4.0)
 	if _hop_left > 0.0:
 		_hop_left = maxf(0.0, _hop_left - delta)
@@ -182,7 +194,7 @@ func _draw() -> void:
 	var w := body_size.x
 	var h := body_size.y
 	var lying := pose == &"sleep"
-	var walking := _pause_left <= 0.0 and not hovered and not stand_still and not lying and pose != &"stay"
+	var walking := _pause_left <= 0.0 and not hovered and not stand_still and not lying and pose != &"stay" and pose != &"bathe"
 	var bob := 1 if walking and _frame % 2 == 1 else 0
 	if lying:
 		bob = -3  # the whole body sinks to the ground
@@ -211,7 +223,7 @@ func _draw() -> void:
 		facing = 1 if int(_react_left * 8.0) % 2 == 0 else -1
 	var head_x := w / 2.0 - 6.0 if facing > 0 else -w / 2.0
 	draw_rect(Rect2(head_x - 1, -h - 5 - bob, 8, 7), outline)
-	draw_rect(Rect2(head_x, -h - 4 - bob, 6, 5), body_color)
+	draw_rect(Rect2(head_x, -h - 4 - bob, 6, 5), head_color if head_color.a > 0.0 else body_color)
 	var eye_x := head_x + (3.0 if facing > 0 else 1.0)
 	if lying:
 		draw_rect(Rect2(eye_x, -h - 2 - bob, 2, 1), outline)
@@ -222,6 +234,8 @@ func _draw() -> void:
 	if _heart_left > 0.0:
 		_draw_heart(Vector2(0, -h - 10 - (HEART_SECONDS - _heart_left) * 4.0))
 	_draw_details(w, h, bob, facing, outline)
+	if pose == &"bathe":
+		_draw_bath(w)
 	if _react_left > 0.0:
 		_draw_reaction(h)
 	if tag_mode == TagMode.NONE:
@@ -244,6 +258,16 @@ func _draw_details(_w: int, _h: int, _bob: int, _facing: int, _outline: Color) -
 	pass
 
 
+## Pond water around the legs, and a few rising bubbles.
+func _draw_bath(w: int) -> void:
+	draw_rect(Rect2(-w / 2.0 - 3.0, -3, w + 6.0, 3), Color(0.35, 0.6, 0.85, 0.75))
+	draw_rect(Rect2(-w / 2.0 - 3.0, -3, w + 6.0, 1), Color(0.7, 0.88, 1.0, 0.9))
+	var t := fmod(Time.get_ticks_msec() / 1000.0, 1.5) / 1.5
+	for i: int in 3:
+		var phase := fmod(t + i / 3.0, 1.0)
+		draw_rect(Rect2(roundf(-w / 3.0 + i * w / 3.0), roundf(-4.0 - phase * 8.0), 1, 1), Color(0.8, 0.93, 1.0, 1.0 - phase))
+
+
 ## Two small z's drifting up from a sleeper.
 func _draw_sleep_z(x: float, y: float) -> void:
 	var t := fmod(Time.get_ticks_msec() / 1000.0, 2.0) / 2.0
@@ -251,10 +275,11 @@ func _draw_sleep_z(x: float, y: float) -> void:
 		var phase := fmod(t + i * 0.5, 1.0)
 		var zx := roundf(x + phase * 3.0 + i * 2.0)
 		var zy := roundf(y - phase * 6.0 - i * 2.0)
-		var c := Color(0.95, 0.95, 1.0, 1.0 - phase)
-		draw_rect(Rect2(zx, zy, 3, 1), c)
-		draw_rect(Rect2(zx + 1, zy + 1, 1, 1), c)
-		draw_rect(Rect2(zx, zy + 2, 3, 1), c)
+		var c := Color(1.0, 1.0, 1.0, 1.0 - phase)
+		draw_rect(Rect2(zx, zy, 4, 1), c)
+		draw_rect(Rect2(zx + 2, zy + 1, 1, 1), c)
+		draw_rect(Rect2(zx + 1, zy + 2, 1, 1), c)
+		draw_rect(Rect2(zx, zy + 3, 4, 1), c)
 
 
 func _draw_text(font: Font, at: Vector2, text: String, color: Color) -> void:

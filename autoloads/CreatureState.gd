@@ -16,6 +16,8 @@ signal fed(id: String, food_id: StringName)
 signal petted(id: String)
 signal played(id: String)
 signal cleaned(id: String)
+## It moved between the strip and the hall, or to another habitat segment.
+signal moved(id: String)
 ## The creature shown in the focus panel changed ("" = none).
 signal focus_changed(id: String)
 
@@ -45,8 +47,23 @@ const CLEAN_BOND: float = 0.5
 const BOND_DECAY_HOURS: float = 12.0
 ## Below this cleanliness a Proud creature's mood falls faster.
 const DIRTY_BELOW: float = 40.0
-## A Shy creature feels crowded with this many others around.
-const CROWD: int = 3
+## A Shy creature feels crowded with this many others in its habitat.
+const CROWD: int = 2
+## Happiness drains this much slower in a habitat that feels like home.
+const HOME_MOOD: float = 0.75
+## A creature drops Gleam about this often (in seconds of play), faster when
+## happy (GLEAM_HAPPY_AT: ×1.5) and slower when glum (below GLEAM_GLUM_BELOW:
+## ×0.5); never while asleep or sick. Older creatures drop more at once.
+const GLEAM_SECONDS: float = 600.0
+const GLEAM_HAPPY_AT: float = 70.0
+const GLEAM_GLUM_BELOW: float = 30.0
+const GLEAM_BY_STAGE: Dictionary[int, int] = {
+	Enums.Stage.BABY: 1,
+	Enums.Stage.CHILD: 1,
+	Enums.Stage.TEEN: 2,
+	Enums.Stage.ADULT: 3,
+	Enums.Stage.ELDER: 3,
+}
 const MAX_NAME_LENGTH: int = 24
 ## Care actions the focus panel offers (its Info button is always there).
 const CARE_ACTIONS: Array[StringName] = [&"feed", &"pet", &"play", &"clean"]
@@ -92,6 +109,64 @@ func active_ids() -> Array[String]:
 	return out
 
 
+func strip_count() -> int:
+	return active_ids().size()
+
+
+## Creatures on the strip per habitat segment.
+func segment_counts() -> Array[int]:
+	var out: Array[int] = []
+	out.resize(HabitatState.SEGMENTS)
+	out.fill(0)
+	for id: String in active_ids():
+		var segment := creatures[id].segment_index
+		if segment >= 0 and segment < out.size():
+			out[segment] += 1
+	return out
+
+
+## Moves a creature on the strip to another habitat segment.
+func move_to_segment(id: String, segment: int) -> bool:
+	var c := get_creature(id)
+	if c == null or segment < 0 or segment >= HabitatState.SEGMENTS:
+		return false
+	if c.segment_index != segment:
+		c.segment_index = segment
+		moved.emit(id)
+	return true
+
+
+## Sends a creature to the hall: it rests there, nothing drains or grows.
+func send_to_hall(id: String) -> bool:
+	var c := get_creature(id)
+	if c == null or c.location == Enums.Location.HALL:
+		return false
+	c.location = Enums.Location.HALL
+	_set_activity(c, Enums.Activity.IDLE, 0.0)
+	moved.emit(id)
+	if focus_id == id:
+		var on_strip := active_ids()
+		focus(on_strip[0] if not on_strip.is_empty() else "")
+	return true
+
+
+## Brings a creature from the hall back to the strip, if there's room.
+func bring_to_strip(id: String) -> bool:
+	var c := get_creature(id)
+	if c == null or c.location != Enums.Location.HALL or strip_count() >= HabitatState.CAPACITY:
+		return false
+	c.location = Enums.Location.STRIP
+	c.next_think_at = SimClock.sim_seconds + ActivityAI.THINK_SECONDS
+	moved.emit(id)
+	return true
+
+
+## True if it lives in a habitat that suits its element.
+func feels_at_home(id: String) -> bool:
+	var c := get_creature(id)
+	return c != null and HabitatState.is_home(c.segment_index, c.species_id)
+
+
 func add_from_egg(egg: EggInstance) -> CreatureInstance:
 	var c := CreatureInstance.new()
 	c.id = GameState.next_id("cr")
@@ -102,6 +177,9 @@ func add_from_egg(egg: EggInstance) -> CreatureInstance:
 	c.next_think_at = SimClock.sim_seconds + ActivityAI.THINK_SECONDS
 	c.hatched_at_unix = Time.get_unix_time_from_system()
 	c.name = suggest_name(egg.species_id)
+	c.segment_index = HabitatState.best_segment(c.species_id, segment_counts())
+	# A full strip: the newborn rests in the hall until you swap it in.
+	c.location = Enums.Location.STRIP if strip_count() < HabitatState.CAPACITY else Enums.Location.HALL
 	creatures[c.id] = c
 	creature_added.emit(c.id)
 	# A newborn needs you most: it takes over the focus panel.
@@ -133,21 +211,17 @@ func suggest_name(species_id: StringName) -> String:
 func advance(dt: float) -> void:
 	var night := WorldState.is_night()
 	var active := active_ids()
-	var has_elder := false
-	for id: String in active:
-		has_elder = has_elder or creatures[id].stage == Enums.Stage.ELDER
+	var counts := segment_counts()
 	for id: String in active:
 		var c := creatures[id]
 		_update_activity(c, night, active)
-		Needs.drain(c.needs, c.stage, dt, _drain_factors(c, active.size()))
+		Needs.drain(c.needs, c.stage, dt, _drain_factors(c, counts))
 		_apply_activity(c, dt)
 		_update_health(c, dt)
 		c.bond = maxf(0.0, c.bond - dt / (BOND_DECAY_HOURS * 3600.0))
 		_track_care(c, dt)
-		var rate := Growth.growth_rate(c.needs, c.bond, c.sick)
-		if has_elder and c.stage <= Enums.Stage.TEEN:
-			rate *= Growth.TEACHING_AURA
-		_grow(c, Growth.earned(dt, rate))
+		_grow(c, Growth.earned(dt, growth_rate_of(id)))
+		_drop_gleam(c, dt)
 		creature_changed.emit(c.id)
 
 
@@ -166,15 +240,18 @@ func _update_activity(c: CreatureInstance, night: bool, active: Array[String]) -
 		return
 	c.next_think_at = now + ActivityAI.THINK_SECONDS
 	var partner := _free_friend(c, active)
+	var species := ContentDB.get_species(c.species_id)
 	var options := {
 		"friend": partner != "",
-		"feeder": false,
-		"pond": false,
-		"water_lover": false,
+		"feeder": UpgradeState.has(&"auto_feeder") and HabitatState.feeder_servings() > 0,
+		"pond": true,
+		"water_lover": species != null and species.water_lover,
 	}
 	var pick := ActivityAI.choose(c, night, options, GameState.rng)
 	var activity: int = pick["activity"]
 	if activity == Enums.Activity.IDLE:
+		return
+	if activity == Enums.Activity.EAT and not _eat_from_feeder(c):
 		return
 	if activity == Enums.Activity.PLAY:
 		# Games are played together: the friend joins for the same time.
@@ -185,11 +262,11 @@ func _update_activity(c: CreatureInstance, night: bool, active: Array[String]) -
 	_set_activity(c, activity, pick["seconds"])
 
 
-## Another awake, idle creature on the strip to play with ("" if none).
+## Another awake, idle creature in the same habitat to play with ("" if none).
 func _free_friend(c: CreatureInstance, active: Array[String]) -> String:
 	for id: String in active:
 		var other := creatures[id]
-		if other != c and other.activity == Enums.Activity.IDLE and other.needs.get(&"energy", 0.0) >= ActivityAI.PLAY_ENERGY_MIN:
+		if other != c and other.segment_index == c.segment_index and other.activity == Enums.Activity.IDLE and other.needs.get(&"energy", 0.0) >= ActivityAI.PLAY_ENERGY_MIN:
 			return id
 	return ""
 
@@ -203,7 +280,7 @@ func _set_activity(c: CreatureInstance, activity: int, seconds: float) -> void:
 
 
 ## Traits × activity × mood, per need.
-func _drain_factors(c: CreatureInstance, crowd: int) -> Dictionary:
+func _drain_factors(c: CreatureInstance, counts: Array[int]) -> Dictionary:
 	var out := {}
 	var by_activity := Needs.activity_factors(c.activity)
 	for need: StringName in Needs.DRAIN_HOURS:
@@ -213,8 +290,11 @@ func _drain_factors(c: CreatureInstance, crowd: int) -> Dictionary:
 		mood *= Needs.DIRTY_MOOD
 	if c.needs.get(&"cleanliness", 100.0) < DIRTY_BELOW:
 		mood *= Traits.factor(c.traits, &"dirty_mood")
-	if crowd - 1 >= CROWD:
+	var neighbours: int = (counts[c.segment_index] if c.segment_index < counts.size() else 0) - 1
+	if neighbours >= CROWD:
 		mood *= Traits.factor(c.traits, &"crowd_mood")
+	if HabitatState.is_home(c.segment_index, c.species_id):
+		mood *= HOME_MOOD
 	out[&"happiness"] = float(out[&"happiness"]) * mood
 	return out
 
@@ -231,7 +311,9 @@ func _apply_activity(c: CreatureInstance, dt: float) -> void:
 			var gain := ActivityAI.PLAY_HAPPINESS_RATE * Traits.factor(c.traits, &"play_happiness") * dt
 			c.needs[&"happiness"] = minf(100.0, c.needs.get(&"happiness", 0.0) + gain)
 		Enums.Activity.BATHE:
-			c.needs[&"cleanliness"] = minf(100.0, c.needs.get(&"cleanliness", 0.0) + ActivityAI.BATHE_RATE * dt)
+			var in_water := c.activity_until <= 0.0 or SimClock.sim_seconds >= c.activity_until - ActivityAI.BATHE_SECONDS + ActivityAI.BATHE_WALK
+			if in_water:
+				c.needs[&"cleanliness"] = minf(100.0, c.needs.get(&"cleanliness", 0.0) + ActivityAI.BATHE_RATE * dt)
 
 
 func _update_health(c: CreatureInstance, dt: float) -> void:
@@ -281,6 +363,8 @@ func _grow(c: CreatureInstance, hours: float) -> void:
 
 ## Returns &"ok", &"full" (not hungry), &"well" (medicine for a healthy
 ## creature) or &"unknown". Food wakes a sleeping creature.
+## Feeds it one item from the pantry: ok / full / well (medicine for a
+## healthy creature) / none (you have none left) / unknown.
 func feed(id: String, food_id: StringName) -> StringName:
 	var c := get_creature(id)
 	var food := ContentDB.get_food(food_id)
@@ -290,17 +374,49 @@ func feed(id: String, food_id: StringName) -> StringName:
 		return &"full"
 	if not food.restores.has(&"hunger") and food.restores.has(&"health") and c.needs.get(&"health", 0.0) >= 100.0:
 		return &"well"
+	if not InventoryState.take(food_id):
+		return &"none"
+	_eat(c, food)
+	_bond(c, FEED_BOND)
+	_wake(c)
+	fed.emit(id, food_id)
+	creature_changed.emit(id)
+	return &"ok"
+
+
+## What eating does, from your hand or the feeder.
+func _eat(c: CreatureInstance, food: FoodData) -> void:
 	for need: StringName in food.restores:
 		c.needs[need] = clampf(c.needs.get(need, 0.0) + food.restores[need], 0.0, 100.0)
 	if likes(c, food):
 		var joy := LIKED_FOOD_HAPPINESS * Traits.factor(c.traits, &"liked_food_happiness")
 		c.needs[&"happiness"] = minf(100.0, c.needs.get(&"happiness", 0.0) + joy)
-	_bond(c, FEED_BOND)
-	_wake(c)
 	_check_sickness(c)
-	fed.emit(id, food_id)
-	creature_changed.emit(id)
-	return &"ok"
+
+
+## Starts a meal at the feeder: takes a serving (a liked one if there is one).
+## False if the feeder is empty.
+func _eat_from_feeder(c: CreatureInstance) -> bool:
+	var species := ContentDB.get_species(c.species_id)
+	var item := HabitatState.take_serving(species.diet_likes if species != null else ([] as Array[StringName]))
+	var food := ContentDB.get_food(item)
+	if food == null:
+		return false
+	_eat(c, food)
+	fed.emit(c.id, item)
+	return true
+
+
+## Drops Gleam every so often (more when happy) where it stands.
+func _drop_gleam(c: CreatureInstance, dt: float) -> void:
+	if c.activity == Enums.Activity.SLEEP or c.sick:
+		return
+	var happiness: float = c.needs.get(&"happiness", 0.0)
+	var rate := 1.5 if happiness >= GLEAM_HAPPY_AT else (0.5 if happiness < GLEAM_GLUM_BELOW else 1.0)
+	c.gleam_progress += dt * rate * Traits.factor(c.traits, &"gleam_drop")
+	if c.gleam_progress >= GLEAM_SECONDS:
+		c.gleam_progress -= GLEAM_SECONDS
+		EconomyState.add_drop(GLEAM_BY_STAGE.get(c.stage, 1), c.segment_index, c.id)
 
 
 func likes(c: CreatureInstance, food: FoodData) -> bool:
@@ -308,15 +424,15 @@ func likes(c: CreatureInstance, food: FoodData) -> bool:
 	return species != null and food.diet_tag in species.diet_likes
 
 
-## The food this creature would pick: a liked one first. Medicine only if
-## it's sick.
+## The food you'd give it from the pantry: a liked one first (&"" if you
+## have no food). Never medicine.
 func best_food_for(id: String) -> StringName:
 	var c := get_creature(id)
 	if c == null:
 		return &""
 	var fallback: StringName = &""
 	for food: FoodData in ContentDB.foods.values():
-		if not food.restores.has(&"hunger"):
+		if not food.restores.has(&"hunger") or InventoryState.count(food.id) <= 0:
 			continue
 		if likes(c, food):
 			return food.id
@@ -400,7 +516,7 @@ func rename(id: String, new_name: String) -> bool:
 
 
 ## Current growth speed (care multiplier with bond, halved while starving or
-## sick, with an elder's teaching aura for the young).
+## sick, with the teaching aura of an elder in the same habitat for the young).
 func growth_rate_of(id: String) -> float:
 	var c := get_creature(id)
 	if c == null:
@@ -408,7 +524,8 @@ func growth_rate_of(id: String) -> float:
 	var rate := Growth.growth_rate(c.needs, c.bond, c.sick)
 	if c.stage <= Enums.Stage.TEEN:
 		for other_id: String in active_ids():
-			if creatures[other_id].stage == Enums.Stage.ELDER:
+			var other := creatures[other_id]
+			if other.stage == Enums.Stage.ELDER and other.segment_index == c.segment_index:
 				return rate * Growth.TEACHING_AURA
 	return rate
 

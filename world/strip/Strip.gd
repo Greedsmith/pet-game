@@ -22,8 +22,10 @@ const HANDLE_RECT := Rect2(3, 0, 10, 12)  # y is set from the ground line
 const INCUBATOR_X: float = 28.0
 ## Creatures walk from here to the focus panel (clear of the book and nest).
 const WALK_LEFT: float = 40.0
-## Gap between the walking area and the focus panel, and the panel's margin.
+## Gap between the pond and the focus panel, and the panel's margin.
 const PANEL_GAP: float = 3.0
+const POND_WIDTH: float = 34.0
+const POND_DEPTH: float = 7.0
 const PANEL_MARGIN := Vector2(2, 1)
 const GRASS := Color("6fae4f")
 const GRASS_DARK := Color("4f8a3c")
@@ -31,12 +33,16 @@ const SOIL := Color("8a5a3b")
 const SOIL_DARK := Color("6d452d")
 
 var ground_top: float = 0.0
+## Each habitat segment's left and right x, and the pond (strip coordinates).
+var segments: Array[Vector2] = []
+var pond: Rect2 = Rect2()
 var show_outline: bool = false
 var clicks_creature: int = 0
 var clicks_ground: int = 0
 
 var _views: Dictionary[String, CreatureView] = {}
 var _incubator: IncubatorView
+var _fixtures: StripFixtures
 var _focus: FocusPanel
 var _debug_panel: M0Panel
 var _journal: JournalWindow
@@ -54,6 +60,11 @@ func _ready() -> void:
 	_tags_on_hover = WindowManager.options.get("name-tags", "") == "hover"
 	_incubator = IncubatorView.new()
 	add_child(_incubator)
+	_fixtures = StripFixtures.new()
+	_fixtures.creature_x = func(id: String) -> float:
+		var v: CreatureView = _views.get(id, null)
+		return v.position.x if v != null else NAN
+	add_child(_fixtures)
 	_focus = FocusPanel.new()
 	_focus.z_index = 10
 	add_child(_focus)
@@ -74,12 +85,19 @@ func _ready() -> void:
 	CreatureState.played.connect(func(id: String) -> void: _react(id, &"play"))
 	CreatureState.cleaned.connect(func(id: String) -> void: _react(id, &"clean"))
 	CreatureState.activity_changed.connect(func(id: String, _a: int) -> void: _on_creature_changed(id))
+	CreatureState.moved.connect(_on_moved)
+	HabitatState.layout_changed.connect(queue_redraw)
+	UpgradeState.upgrade_bought.connect(func(_id: StringName) -> void:
+		queue_redraw()
+		for view: CreatureView in _views.values():
+			_fit_view(view))
+	PeddlerState.peddler_arrived.connect(func() -> void: _fixtures.float_text(_fixtures.cart_rect().get_center() - Vector2(0, 8), "The Peddler is here!", Color("ffd257")))
 	EggState.egg_hatched.connect(_on_hatched)
 	SaveManager.loaded.connect(func(_source: String) -> void: _rebuild_views())
 	WindowManager.layout_changed.connect(_layout)
 	WindowManager.strip_mode_changed.connect(_on_strip_mode_changed)
-	_rebuild_views()
 	_layout()
+	_rebuild_views()
 	if WindowManager.options.has("journal"):
 		_toggle_journal.call_deferred("", true)
 
@@ -121,7 +139,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not hit.is_empty():
 		_on_panel_click(hit, mb.button_index)
 		return
+	var thing := _fixtures.hit_at(at)
+	if thing.get("kind", &"") == &"drop":
+		_collect_drop(str(thing["id"]))
+		return
 	var view := _view_at(at)
+	if view == null and not thing.is_empty():
+		_on_fixture_click(thing)
+		return
 	if view != null:
 		clicks_creature += 1
 		if mb.button_index == MOUSE_BUTTON_LEFT and not CreatureState.pet(view.creature_id):
@@ -140,12 +165,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var size := Vector2(WindowManager.virtual_size)
 	var width := size.x
-	draw_rect(Rect2(0, ground_top + 3, width, size.y - ground_top - 3), SOIL)
-	for x: int in range(0, int(width), 7):
-		draw_rect(Rect2(x + 2, ground_top + 8 + (x % 3) * 4, 2, 1), SOIL_DARK)
-	draw_rect(Rect2(0, ground_top, width, 4), GRASS)
-	for x: int in range(0, int(width), 5):
-		draw_rect(Rect2(x, ground_top - 1 - (x % 2), 1, 1 + (x % 2)), GRASS_DARK)
+	# The plain ground (nest, pond), then each habitat in its biome's colours.
+	_draw_ground(0.0, width, GRASS, GRASS_DARK, SOIL, SOIL_DARK)
+	for i: int in segments.size():
+		var biome := HabitatState.get_biome(i)
+		if biome != null:
+			_draw_ground(segments[i].x, segments[i].y, biome.grass, biome.grass_dark, biome.soil, biome.soil_dark)
+			_draw_biome_details(biome.id, segments[i])
+		if i > 0 and not UpgradeState.has(&"auto_feeder"):
+			_draw_marker(segments[i].x)
+	_draw_pond()
 	_draw_handle()
 	if _drag_item != &"":
 		var at := get_local_mouse_position()
@@ -154,6 +183,57 @@ func _draw() -> void:
 		var closed := WindowManager.virtual_polygon.duplicate()
 		closed.append(closed[0])
 		draw_polyline(closed, Color(1, 0.25, 0.6, 0.9), 1.0)
+
+
+func _draw_ground(left: float, right: float, grass: Color, grass_dark: Color, soil: Color, soil_dark: Color) -> void:
+	var size := Vector2(WindowManager.virtual_size)
+	var w := right - left
+	draw_rect(Rect2(left, ground_top + 3, w, size.y - ground_top - 3), soil)
+	for x: int in range(int(left), int(right), 7):
+		draw_rect(Rect2(x + 2, ground_top + 8 + (x % 3) * 4, 2, 1), soil_dark)
+	draw_rect(Rect2(left, ground_top, w, 4), grass)
+	for x: int in range(int(left), int(right), 5):
+		draw_rect(Rect2(x, ground_top - 1 - (x % 2), 1, 1 + (x % 2)), grass_dark)
+
+
+## Flowers in a meadow; rocks and glowing cracks on a volcano.
+func _draw_biome_details(biome_id: StringName, range_x: Vector2) -> void:
+	match biome_id:
+		&"meadow":
+			var petals: Array[Color] = [Color("f4e04a"), Color("f0a0c8"), Color("ffffff")]
+			for x: int in range(int(range_x.x) + 6, int(range_x.y) - 4, 23):
+				draw_rect(Rect2(x, ground_top - 3, 1, 3), Color("4f8a3c"))
+				draw_rect(Rect2(x - 1, ground_top - 4, 3, 1), petals[(x / 23) % petals.size()])
+		&"volcano":
+			for x: int in range(int(range_x.x) + 9, int(range_x.y) - 6, 31):
+				draw_rect(Rect2(x, ground_top - 2, 4, 2), Color("5a4f48"))
+				draw_rect(Rect2(x + 1, ground_top - 3, 2, 1), Color("6a5f58"))
+			var glow := Color(1.0, 0.45, 0.2, 0.55 + 0.25 * sin(Time.get_ticks_msec() / 900.0))
+			for x: int in range(int(range_x.x) + 17, int(range_x.y) - 6, 41):
+				draw_rect(Rect2(x, ground_top + 6, 3, 1), glow)
+				draw_rect(Rect2(x + 2, ground_top + 7, 2, 1), glow)
+
+
+## A little stone marker where one habitat ends and the next begins.
+func _draw_marker(x: float) -> void:
+	draw_rect(Rect2(x - 1, ground_top - 5, 3, 6), Color("3b3330"))
+	draw_rect(Rect2(x, ground_top - 4, 1, 4), Color("8a8078"))
+
+
+func _draw_pond() -> void:
+	if pond.size.x <= 0.0:
+		return
+	var r := pond
+	draw_rect(Rect2(r.position.x + 2, r.position.y, r.size.x - 4, r.size.y), Color("3f7fb0"))
+	draw_rect(Rect2(r.position.x, r.position.y + 1, r.size.x, r.size.y - 2), Color("3f7fb0"))
+	draw_rect(Rect2(r.position.x + 2, r.position.y, r.size.x - 4, 1), Color("8fc8e8"))
+	var t := Time.get_ticks_msec() / 1000.0
+	for i: int in 3:
+		var wx := r.position.x + 4.0 + fmod(t * 2.0 + i * 9.0, r.size.x - 10.0)
+		draw_rect(Rect2(roundf(wx), r.position.y + 2 + i * 2, 3, 1), Color("6fa8d8"))
+	draw_rect(Rect2(r.position.x + 1, r.position.y - 5, 1, 5), Color("5f8a3c"))
+	draw_rect(Rect2(r.position.x + 3, r.position.y - 3, 1, 3), Color("5f8a3c"))
+	draw_rect(Rect2(r.end.x - 2, r.position.y - 4, 1, 4), Color("5f8a3c"))
 
 
 ## The Journal book. Lilac in click-through mode (click it to switch back).
@@ -177,18 +257,39 @@ func _layout() -> void:
 	_handle = Rect2(HANDLE_RECT.position.x, size.y - HANDLE_RECT.size.y - 3, HANDLE_RECT.size.x, HANDLE_RECT.size.y)
 	_incubator.position = Vector2(INCUBATOR_X, ground_top + 6.0)
 	_focus.position = Vector2(size.x - FocusPanel.SIZE.x - PANEL_MARGIN.x, size.y - FocusPanel.SIZE.y - PANEL_MARGIN.y).round()
+	pond = Rect2(_focus.position.x - PANEL_GAP - POND_WIDTH, ground_top + 2.0, POND_WIDTH, POND_DEPTH)
+	segments.clear()
+	var habitat_right := pond.position.x - 4.0
+	var share := (habitat_right - WALK_LEFT) / HabitatState.SEGMENTS
+	for i: int in HabitatState.SEGMENTS:
+		segments.append(Vector2(roundf(WALK_LEFT + i * share), roundf(WALK_LEFT + (i + 1) * share)))
+	_fixtures.ground_top = ground_top
+	_fixtures.ground_y = ground_top + 6.0
+	_fixtures.pond = pond
+	_fixtures.segments = segments
+	_fixtures.feeder_x = segments[1].x if segments.size() > 1 else WALK_LEFT + 20.0
 	for view: CreatureView in _views.values():
 		view.ground_y = ground_top + 6.0
 		view.sky_y = ground_top - 26.0
-		view.set_bounds(WALK_LEFT, _walk_right())
+		_fit_view(view)
 	_debug_panel.position = Vector2(18, 2)
 	_debug_panel.reset_size()
 	queue_redraw()
 
 
-## The walking area ends just before the focus panel.
-func _walk_right() -> float:
-	return _focus.position.x - PANEL_GAP
+## A creature walks in its own habitat; it bathes in the pond.
+func _fit_view(view: CreatureView) -> void:
+	var c := CreatureState.get_creature(view.creature_id)
+	var segment := clampi(c.segment_index if c != null else 0, 0, segments.size() - 1)
+	view.set_bounds(segments[segment].x, segments[segment].y)
+	view.pond_x = pond.get_center().x
+	view.feeder_x = _fixtures.feeder_x if UpgradeState.has(&"auto_feeder") else NAN
+	view.sync()
+
+
+func _segment_of(id: String) -> Vector2:
+	var c := CreatureState.get_creature(id)
+	return segments[clampi(c.segment_index if c != null else 0, 0, segments.size() - 1)]
 
 
 # =============================================================================
@@ -216,8 +317,10 @@ func _add_view(id: String) -> void:
 	view.sync()
 	add_child(view)
 	move_child(view, _focus.get_index())
-	var start_x := WALK_LEFT + 30.0 + absi(id.hash() % 200)
-	view.setup(start_x, ground_top + 6.0, ground_top - 26.0, WALK_LEFT, _walk_right(), id.hash())
+	var home := _segment_of(id)
+	var start_x := home.x + 10.0 + absi(id.hash()) % int(maxf(1.0, home.y - home.x - 20.0))
+	view.setup(start_x, ground_top + 6.0, ground_top - 26.0, home.x, home.y, id.hash())
+	_fit_view(view)
 	_views[id] = view
 
 
@@ -255,10 +358,27 @@ func _on_hatched(_egg_id: String, creature_id: String) -> void:
 	_incubator.sync()
 	if not _views.has(creature_id):
 		_add_view(creature_id)
+	# Newborns step out of the nest and walk to their habitat.
 	_view_of(creature_id, func(v: CreatureView) -> void:
-		v.setup(WALK_LEFT, ground_top + 6.0, ground_top - 26.0, WALK_LEFT, _walk_right(), creature_id.hash())
+		var home := _segment_of(creature_id)
+		v.setup(WALK_LEFT, ground_top + 6.0, ground_top - 26.0, home.x, home.y, creature_id.hash())
 		v.react(&"hatch")
 		v.float_text("Hi! I'm %s" % v.display_name))
+
+
+## Between the strip and the hall, or to another habitat.
+func _on_moved(id: String) -> void:
+	var c := CreatureState.get_creature(id)
+	var view: CreatureView = _views.get(id, null)
+	if c == null or c.location != Enums.Location.STRIP:
+		if view != null:
+			view.queue_free()
+			_views.erase(id)
+		return
+	if view == null:
+		_add_view(id)
+	else:
+		_fit_view(view)
 
 
 func _on_focus_changed(id: String) -> void:
@@ -271,6 +391,29 @@ func _on_focus_changed(id: String) -> void:
 # =============================================================================
 # The focus panel
 # =============================================================================
+
+func _collect_drop(id: String) -> void:
+	var at := _fixtures.drop_position(id)
+	var amount := EconomyState.collect_drop(id)
+	if amount > 0:
+		_fixtures.float_text(at, "+%d Gleam" % amount, Color("ffd257"))
+
+
+func _on_fixture_click(thing: Dictionary) -> void:
+	match thing["kind"]:
+		&"pond":
+			var caught := HabitatState.collect_pond()
+			_fixtures.float_text(pond.get_center(), "+%d fish" % caught if caught > 0 else "No fish yet")
+		&"feeder":
+			var moved := HabitatState.fill_feeder()
+			var text := "+%d servings" % moved
+			if moved == 0:
+				text = "Full" if HabitatState.feeder_servings() >= HabitatState.FEEDER_CAPACITY else "No food to add"
+			_fixtures.float_text(_fixtures.feeder_rect().get_center(), text)
+		&"peddler":
+			_toggle_journal("", true)
+			_journal.show_peddler()
+
 
 func _on_panel_click(hit: Dictionary, button: MouseButton) -> void:
 	var id := _focus.creature_id
@@ -309,9 +452,10 @@ func _do_action(id: String, action: StringName) -> void:
 
 
 func _feed(id: String, item: StringName) -> void:
-	if ContentDB.get_food(item) == null:
-		item = CreatureState.best_food_for(id)
-	_refused(id, CreatureState.feed(id, item))
+	if ContentDB.get_food(item) == null or InventoryState.count(item) <= 0:
+		var best := CreatureState.best_food_for(id)
+		item = best if best != &"" else item
+	_refused(id, CreatureState.feed(id, item) if item != &"" else &"none")
 
 
 ## A head shake and why ("Too tired"), when care was turned down.
@@ -339,6 +483,9 @@ func _drop_item(at: Vector2) -> void:
 		target = _focus.creature_id
 	if target != "" and ContentDB.get_food(item) != null:
 		_feed(target, item)
+	elif target == "" and _fixtures.hit_at(at).get("kind", &"") == &"feeder":
+		var ok := HabitatState.put_in_feeder(item)
+		_fixtures.float_text(_fixtures.feeder_rect().get_center(), "+1 serving" if ok else ("Full" if HabitatState.feeder_servings() >= HabitatState.FEEDER_CAPACITY else "Not for the feeder"))
 
 
 func _toggle_journal(creature_id: String, keep_open: bool = false) -> void:
@@ -361,6 +508,10 @@ func _update_hover() -> void:
 	for view: CreatureView in _views.values():
 		view.hovered = view == hovered
 	_incubator.hovered = inside and hovered == null and not on_panel and _incubator.hitbox().has_point(at)
+	var thing := _fixtures.hit_at(at) if inside and not on_panel and not WindowManager.click_through else {}
+	if hovered != null and thing.get("kind", &"") != &"drop":
+		thing = {}
+	_fixtures.hovered = thing
 	var on_handle := inside and _handle.has_point(at)
 	if on_handle != _handle_hovered:
 		_handle_hovered = on_handle
@@ -369,6 +520,7 @@ func _update_hover() -> void:
 
 func _send_passthrough() -> void:
 	var rects: Array[Rect2] = [_incubator.hitbox(), _focus.rect()]
+	rects.append_array(_fixtures.rects())
 	for view: CreatureView in _views.values():
 		rects.append(view.hitbox())
 	if _debug_panel.visible:

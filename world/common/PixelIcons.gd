@@ -25,6 +25,13 @@ static func draw_item(ci: CanvasItem, id: StringName, at: Vector2, alpha: float 
 				ci.draw_rect(Rect2(x + 2, y + 1 + i * 2, 2, 1), grain)
 				ci.draw_rect(Rect2(x + 5, y + 1 + i * 2, 2, 1), grain)
 			ci.draw_rect(Rect2(x + 4, y + 1, 1, 1), grain)
+		&"ember_pepper":
+			var red := _a(Color("d0402a"), alpha)
+			ci.draw_rect(Rect2(x + 3, y + 3, 3, 4), red)
+			ci.draw_rect(Rect2(x + 4, y + 7, 2, 1), red)
+			ci.draw_rect(Rect2(x + 3, y + 3, 1, 2), _a(Color("f08a5a"), alpha))
+			ci.draw_rect(Rect2(x + 4, y + 1, 1, 2), _a(Color("3f8f5a"), alpha))
+			ci.draw_rect(Rect2(x + 5, y + 1, 1, 1), _a(Color("3f8f5a"), alpha))
 		&"healing_herb":
 			var leaf := _a(Color("5fae4f"), alpha)
 			ci.draw_rect(Rect2(x + 4, y + 1, 2, 2), leaf)
@@ -116,6 +123,35 @@ static func _small_heart(ci: CanvasItem, at: Vector2, c: Color) -> void:
 	ci.draw_rect(Rect2(x, y + 1, 5, 2), c)
 	ci.draw_rect(Rect2(x + 1, y + 3, 3, 1), c)
 	ci.draw_rect(Rect2(x + 2, y + 4, 1, 1), c)
+
+
+## 3×5 pixel digits, rows top to bottom, 3 bits each (4 = left).
+const DIGITS: Array[Array] = [
+	[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 3, 1, 7], [5, 5, 7, 1, 1],
+	[7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 2, 2], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7],
+]
+
+
+## A small number whose bottom-right corner is `bottom_right`, with a dark
+## edge so it reads on any icon. Numbers past 99 show as 99.
+static func draw_number(ci: CanvasItem, n: int, bottom_right: Vector2, color: Color) -> void:
+	var text := str(clampi(n, 0, 99))
+	var width := text.length() * 4 - 1
+	var x0 := bottom_right.x - width
+	var y0 := bottom_right.y - 5
+	var shadow := Color(0.1, 0.08, 0.06, color.a * 0.85)
+	for pass_shadow: bool in [true, false]:
+		for i: int in text.length():
+			var rows: Array = DIGITS[int(text[i])]
+			for row: int in 5:
+				for col: int in 3:
+					if rows[row] & (4 >> col):
+						var at := Vector2(x0 + i * 4 + col, y0 + row)
+						if pass_shadow:
+							ci.draw_rect(Rect2(at + Vector2(1, 0), Vector2(1, 1)), shadow)
+							ci.draw_rect(Rect2(at + Vector2(0, 1), Vector2(1, 1)), shadow)
+						else:
+							ci.draw_rect(Rect2(at, Vector2(1, 1)), color)
 
 
 static func _a(c: Color, alpha: float) -> Color:

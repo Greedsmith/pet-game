@@ -22,6 +22,9 @@ const CARE_MIN: float = 0.5
 const CARE_MAX: float = 1.25
 ## A full bond (100) adds this to the care multiplier (game design §9.1).
 const BOND_BONUS: float = 0.1
+## However hungry, sick and neglected, a creature still grows at least this
+## fast (the starving and sick halvings stack on the 0.5 care minimum).
+const MIN_RATE: float = 0.25
 ## Elders' teaching aura: the young near an elder grow this much faster.
 const TEACHING_AURA: float = 1.15
 
@@ -56,7 +59,7 @@ static func care_multiplier(need_values: Array[float]) -> float:
 ## plus the bond bonus, halved while it starves and halved while it's sick.
 static func growth_rate(needs: Dictionary[StringName, float], bond: float = 0.0, sick: bool = false) -> float:
 	var care := care_multiplier(Needs.values(needs)) + BOND_BONUS * clampf(bond, 0.0, 100.0) / 100.0
-	return care * Needs.growth_penalty(needs, sick)
+	return maxf(MIN_RATE, care * Needs.growth_penalty(needs, sick))
 
 
 ## Growth hours earned in `sim_seconds` at this care multiplier.

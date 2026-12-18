@@ -59,7 +59,7 @@ func status_text() -> String:
 		return "Empty incubator"
 	if _ready_egg:
 		return "Ready! Click to hatch"
-	var real_seconds := EggState.hours_left(_egg_id) * 3600.0 / maxf(SimClock.speed, 0.001)
+	var real_seconds := EggState.hours_left(_egg_id) * 3600.0 / maxf(SimClock.speed * EggState.incubation_rate(), 0.001)
 	return "Hatching in %s" % TimeText.duration(real_seconds)
 
 

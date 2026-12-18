@@ -21,7 +21,7 @@ const AUTOSAVE_SECONDS: float = 60.0
 const BACKUP_EVERY_MSEC: int = 10 * 60 * 1000
 
 ## Save-file section key = autoload name, in autoload order (load order too).
-const SECTIONS: Array[String] = ["GameState", "SimClock", "CreatureState", "EggState"]
+const SECTIONS: Array[String] = ["GameState", "SimClock", "EconomyState", "InventoryState", "UpgradeState", "HabitatState", "CreatureState", "EggState", "PeddlerState"]
 
 ## True with the user arg `--test` (headless tests): no automatic load, no
 ## autosave, the clock doesn't tick on its own, and files go to TEST_SAVE_DIR.
@@ -107,8 +107,13 @@ func new_game(seed_value: int = -1) -> void:
 func reset_all() -> void:
 	GameState.reset()
 	SimClock.reset()
+	EconomyState.reset()
+	InventoryState.reset()
+	UpgradeState.reset()
+	HabitatState.reset()
 	CreatureState.reset()
 	EggState.reset()
+	PeddlerState.reset()
 
 
 # =============================================================================

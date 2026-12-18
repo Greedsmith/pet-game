@@ -18,7 +18,12 @@ extends Resource
 ## Diet tags it likes (§10.2): liked food also lifts happiness.
 @export var diet_likes: Array[StringName] = []
 @export var phase: StringName = &"mvp"
-## Placeholder art until real sprites (M6): main and belly colour.
+## Bathes at the pond more readily (water creatures).
+@export var water_lover: bool = false
+## Placeholder art until real sprites (M6): which drawing (&"dragon",
+## &"griffin", &"kelpie", &"salamander"), its size, main and belly colour.
+@export var placeholder_shape: StringName = &"dragon"
+@export var placeholder_scale: Vector2 = Vector2.ONE
 @export var placeholder_body: Color = Color.WHITE
 @export var placeholder_belly: Color = Color.WHITE
 @export var egg_base: Color = Color.WHITE

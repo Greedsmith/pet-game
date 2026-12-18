@@ -1,0 +1,22 @@
+# Default names for creatures from Scottish, Irish and Welsh myths (one per line).
+# Players can edit their own copy in Settings (M7), with a reset to this list.
+Morag
+Ailsa
+Fingal
+Isla
+Coll
+Brodie
+Eilidh
+Lachlan
+Mhairi
+Torin
+Niamh
+Oisin
+Ciaran
+Saoirse
+Bran
+Rhian
+Kenna
+Struan
+Fionn
+Muirne

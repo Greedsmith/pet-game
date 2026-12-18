@@ -531,7 +531,7 @@ sequenceDiagram
 **Advance order on each `SimClock` tick** (fixed, as in your other project):
 1. `WorldState`: day phase, weather
 2. `CreatureState`: needs, then activity choice, growth, stage changes, duties, drops
-3. `EggState`: incubation
+3. `EggState`: incubation, then `HabitatState`: the pond's catch (M2)
 4. `BreedingState`: courting and nesting timers
 5. `GardenState`: plots, trees and cook pot whose `_at` time has passed
 6. `VisitorState`: lure rolls, stays

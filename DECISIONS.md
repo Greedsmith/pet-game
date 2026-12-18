@@ -222,3 +222,51 @@ Your input: more like a tamagotchi, with a small area in the right corner for th
 | 4 | **Garden** | Its own window: a small farm seen slightly from above, in our own art. From Rusty's Retirement: leave it open beside your work while creatures on garden duty tend it. From Stardew Valley: tilled plots, crops readable at every stage. A garden gate on the bar opens it and shows when something is ripe; a pin keeps the window on top (§3.3) |
 | 5 | **Which creature is focused** (my default) | The last one you clicked on the bar or picked in the Journal; a fresh game shows the egg. Easy to change |
 | 6 | **When** | The focus panel and name tags come with M2 (core care, which adds the other needs and their buttons); the garden window with M5 |
+
+## M2: core care (2026-12-18)
+
+Built on branch `m2-core-care`: four species from egg to Elder, all five needs, sickness, personalities, activities (sleep, play, bathing, sulking, eating at the feeder), two habitats, the pond, the auto-feeder, Gleam, the Peddler, the focus panel and name tags, and a balance sim. Your two choices: **Starters + Salamander** as the species, and **limited food with gentle sources**.
+
+### Rules settled while building it
+Where the design left a number or a detail open, this is what M2 uses. All of it is easy to tune.
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Needs | Five needs. Energy falls over about 6 h awake and is refilled by sleep, which is automatic, so it isn't part of the care multiplier. Cleanliness falls over 8 h. Health falls only after an hour at 0 Hunger (or two at 0 Cleanliness), taking 8 h to empty, and recovers otherwise |
+| 2 | Sickness | Below 30 Health a creature is sick: it rests and grows at half speed until Health is back to 50. A healing herb gives +40 Health. Never death (Q17) |
+| 3 | Growth floor | The care multiplier (0.5 to 1.25, plus up to 0.1 for bond) is halved when starving and again when sick, but **never below ×0.25**. Added after the balance sim: with no care at all, stacking took 53 h to reach Adult. Now it takes about 30 h, and nothing is ever lost |
+| 4 | Personalities | One trait at hatch, a second 40% of the time, never two opposites. Twelve traits, each nudging a few numbers (Lazy tires slower, Neat stays clean, Curious finds more Gleam…; the table is in `sim/Traits.gd`). Creatures from an M1 save get theirs when it loads |
+| 5 | Activities | Every 10 s of play an idle creature picks what to do. **Sleep:** naps below 20 Energy by day (60 at night), falls asleep where it stands at 0, wakes at 95 (100 at night). **Sulk:** below 15 Happiness until 30. **Play:** with an awake friend in the same habitat, 30 to 60 s, both lift their mood. **Bathe** at the pond below 35 Cleanliness (60 for water lovers); the water counts after a 30 s walk. **Eat** at the feeder below 40 Hunger |
+| 6 | Night | 21:00 to 06:00 by your computer's clock. `--night=on/off` pins it for testing. Weather and the moon come later |
+| 7 | Care actions | **Feed** takes food from your pantry, wakes a sleeper, and is refused above 95 Hunger. **Pet**: +12 Happiness once per 30 s, never wakes. **Play**: +15 Happiness for 8 Energy and 3 Hunger; refused when tired (below 10), sick, or within a minute of the last game. **Clean**: +40 Cleanliness, +3 Happiness. A refusal shows why ("Too tired") |
+| 8 | Bond | Pet +1, play +1, feed +0.5, clean +0.5. It fades by one point per 12 h of play |
+| 9 | Elders | After 100 Adult hours. They sleep more, and the young (Teen and younger) in the same habitat grow 15% faster |
+| 10 | Species | Western Dragon, Griffin and Kelpie (Uncommon) and the Salamander (Common, so it grows up in three quarters of the time). The Salamander's quirk is in: while it's awake on the strip, the incubator works 25% faster. The others' quirks come in M6 |
+| 11 | Habitats | Two segments, **Meadow** (air, earth, nature) and **Volcano** (fire, metal). A creature whose element belongs there feels at home: its Happiness falls 25% slower. Newborns go to a habitat that suits them, else to the emptier one. The Kelpie's Lake shore comes later; until then it lives wherever you put it |
+| 12 | Strip capacity | 4 creatures. More rest in the **hall** (nothing drains, nothing grows) until you swap them in from the Journal |
+| 13 | Food | Your choice: limited, with gentle sources. A new game starts with 8 pond fish, 8 sunwheat, 2 ember peppers and a healing herb. The pond catches a fish every 20 min of play, with up to 4 waiting (click the pond). Running out only slows growth |
+| 14 | Auto-feeder | An upgrade for 40 Gleam, bought in the Journal **any time**. I first had the Peddler sell it, but the balance sim showed that people who check in rarely kept missing the visits. It holds 8 servings: click it (or drop food on it) to fill it from the pantry, staples first. Hungry creatures walk over and eat, choosing food they like |
+| 15 | Gleam | You start with 30. An awake, healthy creature drops Gleam about every 10 min of play (×1.5 at 70+ Happiness, ×0.5 below 30): 1 from Babies and Children, 2 from Teens, 3 from Adults and Elders. Click a drop to pick it up; past 8 on the ground, the oldest is picked up for you |
+| 16 | The Peddler | First visit 20 min into a game, then every 3 to 6 h of play, staying 45 min. Sells fish (4 Gleam), sunwheat (3), ember pepper (6), healing herb (10) and one egg of a species you can have (Common 80, Uncommon 120). Buys staples at half price. A bought egg waits in storage until the incubator is free |
+| 17 | Strip layout | Nest, Meadow, Volcano, pond, focus panel, left to right. The feeder sits where the two habitats meet; the Peddler's cart stops at the start of the Meadow (the Wild Edge comes with visitors) |
+| 18 | The Journal | Still the minimal one (the full redesign is M4), now with personality, habitat, Play and Clean, the pantry, upgrades and the Peddler's stall |
+
+### Checked automatically
+| Check | Result |
+|---|---|
+| Headless tests | ✅ 74 passed, 372 checks (new: care, sleep, play, cleaning, sickness, sulking, elders, bond, habitats, the hall, the pantry, the pond, the feeder, Gleam, upgrades, the Peddler, the egg queue, the Salamander, saving all of it) |
+| Balance sim (`tools/run_balance.sh`, [report](docs/balance-m2.md)) | ✅ With care, Uncommon species reach Adult in 8 to 11 h of play and the Salamander in 7 to 9 h; hungry less than 10% of the time even with checks only every 2 h, never sick. With no care at all: 20 to 31 h, and nothing is lost |
+| Screenshots | ✅ The panel with each species (tall ones scale to fit), habitats, pond fish, the feeder, Gleam, the Peddler's cart, sleeping and bathing; the Journal's cards, pantry, upgrades and stall |
+| CPU at idle (12 fps), with the screen locked | Empty Godot window 5.35%, M2 strip **6.45%** with one creature and **6.65%** with four (+1.1 and +1.3; the budget is +1.5) |
+
+### Your hands-on checks (with `tools/m2_try.sh`, 60× speed)
+| # | Check | Result |
+|---|---|---|
+| 1 | The focus panel shows the creature you clicked last; Feed, Pet, Play, Clean and the book work, and a refusal says why | |
+| 2 | Pick a food on the hotbar and drag it onto a creature (on the strip or the panel's screen): it eats, and the number goes down | |
+| 3 | Creatures nap with z's, hop when they play together, walk to the pond to bathe, and walk to the feeder once you've bought it | |
+| 4 | Clicking Gleam and the pond collects them (a "+3 Gleam" or "+2 fish" rises) | |
+| 5 | The Peddler's cart appears at the left; clicking it opens the stall in the Journal. Buy an egg (the debug panel's **+50 Gleam** helps): it waits its turn, then hatches into a new species | |
+| 6 | In the Journal, move a creature to the other habitat, and send one to the hall and back | |
+| 7 | Name tags are always shown; with `--name-tags=hover` only on hover | |
+| 8 | Typing elsewhere is still never interrupted by the strip or the Journal | |

@@ -35,6 +35,10 @@ var sick: bool = false
 var hunger_zero_seconds: float = 0.0
 var dirt_zero_seconds: float = 0.0
 var last_play_at: float = -1.0e9
+## Which habitat segment of the strip it lives in (HabitatState).
+var segment_index: int = 0
+## Seconds towards its next Gleam drop (CreatureState.GLEAM_SECONDS).
+var gleam_progress: float = 0.0
 
 
 func to_dict() -> Dictionary:
@@ -63,6 +67,8 @@ func to_dict() -> Dictionary:
 		"hunger_zero_seconds": hunger_zero_seconds,
 		"dirt_zero_seconds": dirt_zero_seconds,
 		"last_play_at": last_play_at,
+		"segment_index": segment_index,
+		"gleam_progress": gleam_progress,
 	}
 
 
@@ -100,6 +106,8 @@ static func from_dict(d: Dictionary) -> CreatureInstance:
 	c.hunger_zero_seconds = float(d.get("hunger_zero_seconds", 0.0))
 	c.dirt_zero_seconds = float(d.get("dirt_zero_seconds", 0.0))
 	c.last_play_at = float(d.get("last_play_at", -1.0e9))
+	c.segment_index = int(d.get("segment_index", 0))
+	c.gleam_progress = float(d.get("gleam_progress", 0.0))
 	return c
 
 
