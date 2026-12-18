@@ -204,7 +204,7 @@ Where the design left a number or a detail open, this is what M1 uses. All of it
 | 1 | The egg wobbles in the nest when it's ready; clicking it hatches a dragon with a name | ✅ Bramble hatched |
 | 2 | Clicking the dragon shows a heart and the care bar; feeding plays a little hop | ✅ No problems noticed |
 | 3 | Typing elsewhere isn't interrupted by clicking on the strip | ✅ No problems noticed |
-| 4 | The book opens the Journal; renaming there shows on the strip when you hover the dragon | ❌ The always-open name field caught your typing; with the Rename button, opening the Journal still took focus. Both fixed (rules 12 and 13); to re-check |
+| 4 | The book opens the Journal; renaming there shows on the strip when you hover the dragon | ✅ after two fixes. First the always-open name field caught your typing (rule 12); then opening the Journal still took focus (rule 13). Re-checked: focus stays where it was when the Journal opens, and renaming works (Bramble → Flame) |
 | 5 | The dragon grows Baby → Child → Teen → Adult in about 10 min at 60× (if you keep it fed) | Not reached yet: your runs got Bramble to Child (the automatic test covers the full growth) |
 | 6 | **Quit game** in the Journal, then start again: everything is where you left it | ✅ Three restarts; the save shows growth and the play clock carrying on exactly, and the backups rotating |
 | 7 | The strip is on every workspace and not in the dock or Alt-Tab, without `m0_try.sh` | ✅ No problems noticed |
