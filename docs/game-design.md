@@ -55,7 +55,9 @@ What each reference does well that matters to us, and what to avoid. We borrow c
 |---|---|---|
 | **Rusty's Retirement** (2024) | Lives in a strip at the bottom of the screen while you work, and you can leave it open for hours without consequences ([Steam](https://store.steampowered.com/app/2666510/Rustys_Retirement/), [PC Gamer](https://www.pcgamer.com/games/sim/idle-farming-sim-rustys-retirement-allows-you-to-pour-hours-into-farmwork-whilst-still-doing-other-things)). Automation grows over time: helper bots and longer-growing crops slowly free you from constant attention ([AIPT review](https://aiptcomics.com/2024/05/13/rustys-retirement-idle-game-review)). Pixel art stays readable at a small size. It's deliberately simple, and reviewers note a few rough edges ([Siliconera review](https://www.siliconera.com/?p=1031256)). Our risk is "more of the same" running out, so we add long-term goals (lineages, legendaries). |
 | **Tiny Pasture, Bongo Cat, Desktop Mate** and the 2024–25 "desktop pet" wave ([PC Gamer](https://www.pcgamer.com/games/the-most-surprising-cozy-game-trend-this-year-was-the-desktop-pet-renaissance), [GamePressure](https://www.gamepressure.com/newsroom/from-rustys-retirement-to-tiny-pasture-the-new-wave-of-desktop-bu/z679b4)) | Proves the market. Pure collection joy, cursor interaction (pats, reactions), and almost no UI in the main view. | Features that need global keyboard/mouse hooks or other apps' window positions. These are impossible on Wayland (see the technical design §7). |
-| **Tamagotchi** | Short life stages, needs that pull you back, and care quality shaping the adult. | Death from neglect and attention demands while you sleep. |
+| **Tamagotchi** | Short life stages, needs that pull you back, and care quality shaping the adult. One pet on a small screen with a few buttons: the focus panel (§3.2) borrows that idea. | Death from neglect and attention demands while you sleep. The egg-shaped toy is Bandai's own look, so our device has a shape of its own. |
+| **Twitch Stream Avatars** | A crowd of small characters walking along the bottom edge, each with a name tag over its head; simple behaviours (walk, idle, jump, sit) that read well at a tiny size. Our bar works the same way (§3.1). | Clutter when many are on screen. The bar has a capacity (§3.5) and the tags stay small. |
+| **Stardew Valley** | A farm seen slightly from above: tilled plots in a grid, crops you can read at every growth stage, paths and fences, a warm pixel-art palette. The garden window (§3.3) aims for that feel in our own art. | Stamina, crops dying when the season changes, and a daily routine you have to keep. Our crops never wither and tending costs no energy. |
 | **Neko Atsume** | Visitors drawn by the food and toys you set out; a collection log; no punishment. | Leaving the player with nothing to do: visits are pure RNG with no agency. We add trust-building and conditions. |
 | **DragonVale / Dragon City** | Element-based breeding, hybrid discovery, habitats matched to elements, a breeding-combo chart as a long-term puzzle. | Pay-to-skip timers, energy systems, hidden odds and a "wiki required" level of opacity. |
 | **Pokémon** (egg groups, shinies) | Egg groups as an easy compatibility rule, tiny shiny odds with known ways to raise them, and hidden inherited genes that reward planned breeding. | Hidden stats so opaque that players need external calculators. We show genetics in the Journal once unlocked. |
@@ -63,40 +65,58 @@ What each reference does well that matters to us, and what to avoid. We borrow c
 
 ---
 
-## 3. The Sanctuary strip and the Keeper's Journal
+## 3. The Sanctuary strip and its windows
+
+The look, decided after M1: a **bar** along the bottom of the screen where the whole group lives, like a crowd of Twitch Stream Avatars; a tamagotchi-style **focus panel** in the bottom-right corner for the one creature you're looking after; and the **garden** in a window of its own, a small farm in the spirit of Rusty's Retirement and Stardew Valley (all in our own art).
 
 ### 3.1 The strip (main window)
-A borderless, always-on-top, transparent window placed along the bottom of a chosen monitor, above the taskbar or dock. Default height is about **160 px** (2× scaled pixel art); width is the full monitor, half, or custom (Q9).
+A borderless, always-on-top, transparent window placed along the bottom of a chosen monitor, above the taskbar or dock. The **bar** is about **160 px** tall by default (2× scaled pixel art); its width is the full monitor, half, or custom (Q9). At the bar's right end the **focus panel** rises to about twice the bar's height (§3.2). Everything that isn't the bar, the panel or a creature lets clicks through.
 
 ```
- ☾ night sky band (stars = enshrined elders, only visible at night; click-through)
- ─────────────────────────────────────────────────────────────────────────────────
- [Nest: 🥚🥚]  [Habitat: Meadow]  [Habitat: Volcano]  [Pond]  [Garden ▢▢▢▢]  [Wild Edge 🍎]
- ═════════════════════════════════ ground band (interactive) ═════════════════════
+                                                                                  .--------------.
+ ☾ night sky band (stars = enshrined elders, only visible at night; click-through) | focus panel  |
+ ───────────────────────────────────────────────────────────────────────────────── | (handheld,   |
+ [Wild Edge 🍎]  [Nest: 🥚🥚]  [Habitat: Meadow]  [Habitat: Volcano]  [Pond]  [Gate] |  §3.2)       |
+ ═══════════════════════════ ground band (interactive) ═══════════════════════════ +--------------+
 ```
 
+- **Wild Edge:** at the left end. Place a lure here and wild visitors arrive from the screen edge (§11).
 - **Nest:** incubators (1 at start, up to 4) and breeding nests (1 at start, up to 3).
 - **Habitat segments:** each is set to a biome (Meadow, Volcano, Lake shore, Sky cliffs, Grove, Snowfield, Ruins, Night garden). Creatures prefer biomes that match their element.
-- **Pond:** water creatures, fishing (stretch) and the water source for the garden.
-- **Garden:** plots and up to 3 tree spots.
-- **Wild Edge:** place a lure here and wild visitors arrive from the screen edge (§11).
-- Creatures **wander** the ground band; flyers also use the sky band above it.
-- **Hovering** a creature shows its name and need icons. **Clicking** opens a small radial menu (Feed, Pet, Play, Info). You can **drag** items from a 6-slot hotbar onto creatures or plots.
+- **Pond:** water creatures and fishing (stretch).
+- **Garden gate:** opens the garden window (§3.3). A small icon on it shows when a crop is ripe or a plot is dry.
+- Creatures **wander** the ground band like a crowd of stream avatars; flyers also use the sky band above it. Each one has a small **name tag** above its head (a setting switches tags to hover-only). **Hovering** a creature adds its need icons.
+- **Clicking** a creature pets it and makes it the **focused** creature in the panel. You can **drag** items from the hotbar onto creatures, on the bar or on the panel's screen.
 - **Right-clicking** empty ground opens the strip menu: open Journal, toggle click-through mode, settings, quit.
 
-### 3.2 The Keeper's Journal (second window)
-A normal decorated window you open from the strip. Its tabs:
+### 3.2 The focus panel
+A tamagotchi-style handheld at the right end of the bar, for the one creature you're looking after right now. It's part of the strip window, so it stays on top with the bar, and like the rest of the strip it never takes keyboard focus.
+- **Look:** a chunky little device in our own rounded shape, with rune-stone buttons. It's deliberately **not egg-shaped**: that's the look of Bandai's Tamagotchi toy. The screen is full-colour pixel art, so elements, aspects and colors show. The panel is about twice the bar's height and follows the strip's size setting. Other shells (stone, brass, coral and so on) can be unlocked as decor (Planned).
+- **Screen:** the focused creature, larger than on the bar, with its name, stage, need meters and mood. It shows what the creature is doing (eating, sleeping, playing) and reacts to your care. When an egg is focused, the screen shows it wobbling, with the time left to hatch.
+- **Buttons:** Feed (with the food selected in the hotbar), Pet, Play, Clean, and Info (opens the creature's page in the Journal). A button appears in the milestone that adds its need.
+- **Hotbar:** the 6 hotbar slots sit along the panel's base.
+- **Which creature:** the last one you clicked on the bar or picked in the Journal. It stays until you pick another. In a fresh game, the panel shows the egg in the incubator.
+- **The others:** small icons along the screen's edge show when another creature needs something; clicking one focuses it. Nothing beeps unless you turn the chime on (§12, Notifications).
+
+### 3.3 The garden window
+The garden lives in its own window, opened from the garden gate on the bar, so the bar stays the creatures' place. It's a little farm seen slightly from above, in the spirit of Rusty's Retirement and Stardew Valley, drawn in our own art: a grid of tilled plots with crops you can read at every growth stage, tree spots, a well, paths and a fence (§10.1).
+- **From Rusty's Retirement:** it's small enough to leave open beside your work, and creatures on garden duty (§9.4) water, weed and harvest on their own while you watch. A creature on garden duty leaves the bar for the garden while it works.
+- **From Stardew Valley:** you plant, water and harvest by hand with single clicks or by dragging from the hotbar, and the garden follows the time of day and the weather (§11.2).
+- **Window:** it never takes keyboard focus. A pin button keeps it on top of other windows while you work; unpinned, it behaves like the Journal. While it's closed it isn't drawn, but crops keep growing on play time like everything else (§1.5), and the gate on the bar tells you when something is ripe.
+
+### 3.4 The Keeper's Journal (window)
+A decorated window you open from the strip. Its tabs:
 - **Creatures:** roster, filters, the detail page for each creature
 - **Family tree**
 - **Breeding:** pick a pair, see predicted odds
-- **Garden & kitchen**
+- **Kitchen** (the garden itself has its own window, §3.3)
 - **Inventory**
 - **Bestiary**
 - **Peddler & upgrades**
 - **Achievements**
 - **Settings**
 
-### 3.3 Capacity
+### 3.5 Capacity
 - The strip shows up to **N active creatures**: 4 at start, rising to about 16 with upgrades, depending on strip width.
 - Every other creature rests in the **Sanctuary hall** (stasis): its needs don't decay and it doesn't grow, so you can own many without micromanaging. You can swap creatures in or out at any time from the Journal.
 
@@ -546,8 +566,8 @@ All needs run from 0 to 100. The times below are how long a need takes to drain 
 - **Nothing drains while the game is closed** (§1.5).
 
 ### 9.2 Interactions
-- **Feed:** drag food on, or let it eat from the feeder.
-- **Pet:** click, or rub by hovering.
+- **Feed:** drag food on, press Feed on the focus panel, or let it eat from the feeder.
+- **Pet:** click it, rub by hovering, or press Pet on the focus panel.
 - **Play:** toys such as a ball, the pearl for Lóng, a feather.
 - **Clean:** a brush, or a dip in the pond.
 - **Train:** Child and Teen only. Short play choices raise talents.
@@ -579,6 +599,7 @@ Each creature has five **talents**, shown as 1–5 stars. They come from genetic
 ## 10. Garden, food and kitchen
 
 ### 10.1 Garden layout
+- **Where:** in the garden window (§3.3), opened from the garden gate on the bar.
 - **Plots:** 3 at start, up to 12. Each plot can be given an element (+25% speed for crops of that element).
 - **Tree spots:** up to 3. Trees take one or two working days of play time to grow, then fruit again and again.
 - **Water:** watering a plot gives +25% speed for its current growth cycle. Rain waters everything, and a Pegasus spring waters the plots next to it.
@@ -706,14 +727,14 @@ Tags: **Core** = needed for the MVP, **Planned** = for 1.0, **Stretch** = maybe 
 | **Economy** | **Gleam** (soft currency): idle drops (more when happy), selling, visitor gifts. **Essence** (one per element): dropped by creatures of that element; for upgrades and incense. **Stardust**: elders, achievements, bestiary milestones, Celestial drops; for big unlocks. **Materials**: feathers, scales, shed horns, gem shards; for decor and items. | Core (Gleam), Planned (rest) |
 | **Peddler** | A travelling merchant who visits every 3–6 hours of play time with rotating stock: seeds, lures, Common/Uncommon eggs, recipe scrolls, decor, and sometimes a rare egg (5% per visit, for Stardust; §11.1). Buys your surplus. | Core |
 | **Upgrades** | Strip capacity, incubators, nests, plots, auto-feeder and trough, kitchen slots, habitats, Gene Lens, Lucky Nest, Peddler visit frequency. | Core |
-| **Inventory** | Stackable items plus a separate egg list; 6-slot hotbar on the strip. | Core |
+| **Inventory** | Stackable items plus a separate egg list; 6-slot hotbar on the focus panel. | Core |
 | **Habitats and decor** | Strip segments with a biome each; decor slots per segment (mood bonuses, interactions such as a perch, bath or toy). | Core (biomes), Planned (decor) |
 | **Bestiary** | A page per species: stages, elements, aspects and colors seen, combos found, lore text with the mythology it comes from, completion rewards. | Core |
 | **Family tree** | §8.4. | Planned (MVP: parent links only) |
 | **Achievements** | 60–100: collection, lineage depth, care streaks, first shiny, festivals. | Planned |
-| **Notifications** | Speech bubbles and icons on the strip, a soft chime (optional), the window's attention flag. "Do not disturb" hours. Nothing pops up over your work. | Core |
+| **Notifications** | Speech bubbles and icons on the strip and the focus panel's screen, a soft chime (optional), the window's attention flag. "Do not disturb" hours. Nothing pops up over your work. | Core |
 | **First-launch setup** | Pick a starter egg, your hemisphere, and whether to include sensitive and sacred creatures (§5.5). Each choice can be changed later in Settings. | Core |
-| **Settings** | Strip edge and monitor, height and scale, width, always-on-top, click-through mode, opacity, fps caps, sound, reduced motion (turns off the Namazu shake and flashes), sim speed, hemisphere, day/night source (real clock or in-game cycle), language. | Core |
+| **Settings** | Strip edge and monitor, height and scale, width, name tags (always or on hover), always-on-top, click-through mode, opacity, fps caps, sound, reduced motion (turns off the Namazu shake and flashes), sim speed, hemisphere, day/night source (real clock or in-game cycle), language. | Core |
 | **Content filters** | The sensitive-creatures switch and one toggle per mythology, all on by default (§5.5). | Core (switch), Planned (per-mythology toggles) |
 | **Name lists** | Names are suggested from lists per mythology; you can always type your own (Q58). Players can edit every list in Settings, with a **Reset to default** button per list. | Planned |
 | **Save and load** | Autosave, versioned JSON, backups, export/import as a string (technical design §9). | Core |
@@ -734,10 +755,10 @@ Each milestone ends with something you can play. M0 comes first because the wind
 |---|---|---|
 | **M0: window spike** | A transparent, borderless, always-on-top strip at the bottom of the monitor; click-through on empty areas; a placeholder sprite walking; fps caps; CPU measured. Test X11/XWayland vs. native Wayland, and Compatibility vs. Forward+. | On your Ubuntu GNOME machine the strip stays on top while you click other windows, empty pixels pass clicks through, idle CPU is under 2% of one core, and the results are written up in `DECISIONS.md` |
 | **M1: vertical slice** | One species (Western Dragon) from egg to Adult; Hunger and Happiness; feed and pet; SimClock; JSON save; pause on close; a minimal Journal window | A dragon hatches, grows to Adult over ~10 h of play, and survives restarts with nothing having changed while the game was closed. Headless tests cover the growth math and a save round-trip |
-| **M2: core care** | All six stages, all needs, sickness, personalities, activity AI, 4 MVP species, habitats (2 biomes), auto-feeder, Gleam drops, the Peddler (basic) | 4 species are playable through the whole life cycle with no punishing outcomes; a balance sim reports time-to-Adult for each player profile |
+| **M2: core care** | All six stages, all needs, sickness, personalities, activity AI, 4 MVP species, habitats (2 biomes), auto-feeder, Gleam drops, the Peddler (basic). The new look's first half: the focus panel (§3.2, replacing M1's care bar) and name tags | 4 species are playable through the whole life cycle with no punishing outcomes; a balance sim reports time-to-Adult for each player profile |
 | **M3: variants** | The palette-swap shader and lookup texture, elements with particles, aspects with overlays, morphs, bestiary pages | Any species renders any element/aspect/color combination correctly in a debug gallery scene, at 1 draw call per creature |
 | **M4: breeding and lineage** | Genome, nests, combos, mutations, egg genome preview (Gene Lens), family tree UI | Breeding 1,000 simulated pairs gives distributions within ±2% of the design odds; the family tree browses 5+ generations |
-| **M5: garden and kitchen** | Plots, trees, watering, crops, recipes, diet awakening, lures and wild visitors | Garden grows on play time; a Teen can be awakened into an aspect through diet; visitors leave eggs |
+| **M5: garden and kitchen** | The garden window (§3.3) with plots, trees, watering, crops, recipes, diet awakening, lures and wild visitors | Garden grows on play time; a Teen can be awakened into an aspect through diet; visitors leave eggs |
 | **M6: MVP complete** | 12 MVP species, upgrades, duties (automation), notifications, first-launch setup, settings and the sensitive-content switch, achievements (first set), audio pass | You play it for a week as your daily desktop buddy, and a playtest log notes the pain points |
 | **M7: content for 1.0** | About 48 species, events and festivals, weather, legendary quests (the Four Symbols and the Yellow Dragon), Legacy and Rebirth, per-mythology toggles, editable name lists | Every 1.0 species has its art, lore, bestiary page and a way to obtain it; the content validation test passes |
 | **M8: polish and release** | Windows build, export presets, accessibility, localisation setup, save migration tests, (Steam?) | Release checklist done, no known save-breaking bugs |

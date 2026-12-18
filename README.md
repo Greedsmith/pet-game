@@ -2,7 +2,7 @@
 
 A cozy desktop-pet idle game made in Godot. A small sanctuary of mythological creatures lives in a strip along the bottom of your screen while you work. You hatch eggs, raise each creature from egg to elder, grow mythic plants, and (if you like) breed lineages with rare elements, aspects and colors. When you close the game, everything pauses until you're back.
 
-**Status:** milestone **M1** (the vertical slice) is built: a Western Dragon hatches from the starter egg and grows from Baby to Adult in about ten hours of play. You can feed and pet it, everything saves, and nothing changes while the game is closed. The hands-on check is still to do. M0 (the strip window test) is done. Results for both are in [DECISIONS.md](DECISIONS.md).
+**Status:** milestones **M0** (the strip window test) and **M1** (the vertical slice) are done. In M1 a Western Dragon hatches from the starter egg and grows from Baby to Adult in about ten hours of play. You can feed and pet it, everything saves, and nothing changes while the game is closed. Next is **M2** (core care), which also brings the new look: a tamagotchi-style focus panel in the bottom-right corner and name tags over the creatures. Results and decisions are in [DECISIONS.md](DECISIONS.md).
 
 ## Docs
 - [Game design](docs/game-design.md): pillars, creature roster, life stages, variants, breeding, garden, roadmap

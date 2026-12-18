@@ -8,7 +8,7 @@
 | Engine and language | Godot **4.7.2**, **statically typed GDScript**, `untyped_declaration` warning set to **error** | Same setup as `incremental-cultivation`; catches bugs early |
 | Renderer | Switch from Forward+ to **Compatibility** (OpenGL) | A small 2D overlay doesn't need Vulkan. Compatibility starts faster, uses less memory and has the widest driver support. Transparency is verified in M0 (Q64) |
 | Linux display server | Pin the **X11 driver** (runs through XWayland on your GNOME Wayland session) | Native Wayland doesn't let an app place its own window or stay always-on-top, and click-through is unreliable there (§7.4) |
-| Windows | One borderless, transparent, always-on-top **strip** window, plus a normal OS window for the **Keeper's Journal** | The strip stays tiny; menus get real space |
+| Windows | One borderless, transparent, always-on-top **strip** window (the bar plus the focus panel), plus OS windows for the **Keeper's Journal** and the **garden** | The strip stays small; menus and the garden get real space |
 | Simulation | One **SimClock** autoload drives **every** timer in the game. It only runs while the game is open: **no offline progress** (Q14, Q46) | One clock means one rule to test, and closing the game always means "pause" |
 | Content filters | `ContentDB` hides species and items from switched-off mythologies and, if that setting is off, sensitive ones (Q21) | One place decides what exists; every other system just asks `ContentDB` |
 | Content | **GDScript content tables** (`content/Default*.gd`) that build typed `Resource` objects at startup | Same as your other project: easy to diff, easy to edit as text, checked by tests (Q65) |
@@ -68,15 +68,16 @@ pet-game/                          # repo root = Godot project root (res://)
 ├── sim/                           # pure rules with no nodes: Genetics, Growth, Needs, ActivityAI, Odds, MoonPhase
 │   └── quirks/                    # species quirk hooks (Hoarder, IdleFed, OutgrowsStrip, ...)
 ├── world/                         # everything drawn in the strip
-│   ├── strip/                     # Strip.tscn (main scene), ground band, segments, sky band, skyline polygon builder
+│   ├── strip/                     # Strip.tscn (main scene), ground band, segments, sky band, focus panel, skyline polygon builder
 │   ├── creature/                  # CreatureView.tscn, movement controller, hitbox, need bubbles
 │   ├── nest/                      # Incubator.tscn, Nest.tscn
-│   ├── garden/                    # Plot.tscn, Tree.tscn, pond
+│   ├── garden/                    # Plot.tscn, Tree.tscn, well (drawn in the garden window)
 │   ├── visitors/                  # Wild Edge, visitor view
 │   └── fx/                        # particle scenes per element and aspect, hatch and shiny sparkles
 ├── ui/
-│   ├── hud/                       # strip HUD: hotbar, radial menu, toasts
+│   ├── hud/                       # strip HUD: hotbar, name tags, toasts
 │   ├── setup/                     # first-launch setup: starter, hemisphere, sensitive creatures
+│   ├── garden/                    # GardenWindow.tscn (the garden's own window, game design §3.3)
 │   ├── journal/                   # JournalWindow.tscn and panels/
 │   │   └── panels/                # Creatures, CreatureDetail, FamilyTree, Breeding, Garden, Kitchen, Inventory,
 │   │                              # Bestiary, Peddler, Upgrades, Achievements, Settings, Debug
@@ -550,14 +551,14 @@ Every timer compares against `SimClock.sim_seconds`, so nothing can move while t
 
 ### 7.1 Placement
 - `WindowManager` reads the chosen screen and edge from settings, then gets `DisplayServer.screen_get_usable_rect(screen)`, which leaves out the dock and top bar where the desktop reports them.
-- For the default **bottom** edge: `size = (usable.size.x × width_fraction, strip_height)` and `position = (usable.position.x + offset, usable.end.y − strip_height)`.
+- For the default **bottom** edge: `size = (usable.size.x × width_fraction, window_height)` and `position = (usable.position.x + offset, usable.end.y − window_height)`. The window is as tall as the **focus panel** (about twice the bar); the bar fills its bottom part, and the space above the bar beside the panel is transparent and lets clicks through (§7.2).
 - **Top** edge mirrors this. **Left and right** edges become a vertical strip (Later: it needs a vertical layout).
 - It re-runs when the screen count or resolution changes (checked on focus and every 10 s) and when settings change.
 - **Fractional scaling (GNOME + XWayland):** XWayland windows may look blurry. M0 tests `screen_get_scale()`; a settings option forces an integer scale.
 
 ### 7.2 Click-through (mouse passthrough)
 - `DisplayServer.window_set_mouse_passthrough(polygon)` takes **one** polygon: the area that **receives** clicks. Everything outside it passes through to the apps underneath.
-- We build a **skyline polygon**: the ground band, plus a raised rectangle over every creature, item and open HUD element, all traced as one outline. Flyers in the sky band get a thin column down to the ground band so the shape stays a single polygon.
+- We build a **skyline polygon**: the ground band, plus a raised rectangle over the focus panel and over every creature, item and open HUD element, all traced as one outline. Flyers in the sky band get a thin column down to the ground band so the shape stays a single polygon.
 - It's rebuilt **4 times a second** from the hitboxes, with every block snapped outwards to an **8 art px grid**, and only sent to the OS when it changed. M0 found each change costly (about 4% of a core at 10 changes a second), so a walking creature should only change it when it crosses a grid line.
 - **Click-through mode** (toggled from the menu): the polygon shrinks to a small handle in one corner, so the whole strip is decoration until you click the handle.
 - **Windows caveat:** there, the passthrough region also *clips drawing*; anything outside it isn't drawn. The skyline already covers every visible sprite, but particles can get cut off, so the polygon gets a small margin.
@@ -580,15 +581,16 @@ Every timer compares against `SimClock.sim_seconds`, so nothing can move while t
 
 **Not possible on any platform without OS-specific code:** reacting to typing or mouse activity in other apps, sitting on top of other apps' windows, global hotkeys. The design avoids depending on them.
 
-### 7.5 The Journal window
-- A `Window` node created when needed (`embed_subwindows=false`, so it's a real OS window).
-- It opens centered in the usable area, above the strip, and remembers its size and position in settings.
-- It's an ordinary window: not always-on-top, it focuses, and closing it frees the UI. All its panels read from the State autoloads.
+### 7.5 The Journal and garden windows
+- Each is a `Window` node created when needed (`embed_subwindows=false`, so it's a real OS window).
+- They open in the usable area above the strip and remember their size and position in settings.
+- Neither takes keyboard focus (§7.3) except while you type a name. The Journal is never always-on-top; the garden window has a pin button that sets `WINDOW_FLAG_ALWAYS_ON_TOP`, so you can keep it beside your work.
+- Closing one frees its UI. Their panels read from the State autoloads only, so the garden keeps growing (GardenState on SimClock) while its window is closed.
 
 ### 7.6 Frame rate and energy policy
 | Situation | `Engine.max_fps` | Notes |
 |---|---|---|
-| Visible, mouse over the strip or the Journal open | 30 | Smooth interaction |
+| Visible, mouse over the strip, or the Journal or garden open | 30 | Smooth interaction |
 | Visible, idle | 12 | Pixel art animates at 6–12 fps anyway. M0: 4.4% of a core vs. 5.5% at 20 |
 | Unfocused for more than 5 minutes with nothing happening | 10 | |
 | Minimised or hidden | 5 | The strip's root `visible = false`; the sim keeps running through SimClock |

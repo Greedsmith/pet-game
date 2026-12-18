@@ -208,3 +208,17 @@ Where the design left a number or a detail open, this is what M1 uses. All of it
 | 5 | The dragon grows Baby → Child → Teen → Adult in about 10 min at 60× (if you keep it fed) | Not reached yet: your runs got Bramble to Child (the automatic test covers the full growth) |
 | 6 | **Quit game** in the Journal, then start again: everything is where you left it | ✅ Three restarts; the save shows growth and the play clock carrying on exactly, and the backups rotating |
 | 7 | The strip is on every workspace and not in the dock or Alt-Tab, without `m0_try.sh` | ✅ No problems noticed |
+
+**M1 is done (2026-12-18).** Six of the seven hands-on checks pass. Growing all the way to Adult was left to the automatic test (about 9.3 h of play with good care), by your call.
+
+## The look, decided after M1 (2026-12-18)
+Your input: more like a tamagotchi, with a small area in the right corner for the focused creature; keep the bar underneath for the group, like Twitch Stream Avatars; and a garden that looks like a mix of Rusty's Retirement and Stardew Valley. Written into the game design §2 and §3.
+
+| # | Decision | What it means |
+|---|---|---|
+| 1 | **Focus panel** | A tamagotchi-style handheld at the right end of the bar, rising to about twice the bar's height. It shows the focused creature large, with its needs and care buttons, and holds the hotbar. It replaces M1's care bar (game design §3.2) |
+| 2 | **Its look** | A device in our own rounded shape with rune-stone buttons and a full-colour pixel screen, so color variants still show. Not egg-shaped, since that's Bandai's Tamagotchi look |
+| 3 | **The bar** | Stays the home of the whole group. Creatures walk along it like Stream Avatars, each with a small **name tag** always shown (a setting switches to hover-only) |
+| 4 | **Garden** | Its own window: a small farm seen slightly from above, in our own art. From Rusty's Retirement: leave it open beside your work while creatures on garden duty tend it. From Stardew Valley: tilled plots, crops readable at every stage. A garden gate on the bar opens it and shows when something is ripe; a pin keeps the window on top (§3.3) |
+| 5 | **Which creature is focused** (my default) | The last one you clicked on the bar or picked in the Journal; a fresh game shows the egg. Easy to change |
+| 6 | **When** | The focus panel and name tags come with M2 (core care, which adds the other needs and their buttons); the garden window with M5 |
