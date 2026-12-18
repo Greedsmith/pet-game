@@ -318,7 +318,9 @@ func _add_view(id: String) -> void:
 	add_child(view)
 	move_child(view, _focus.get_index())
 	var home := _segment_of(id)
-	var start_x := home.x + 10.0 + absi(id.hash()) % int(maxf(1.0, home.y - home.x - 20.0))
+	# Ids are sequential (cr1, cr2...) and so are their plain hashes; an MD5
+	# first spreads neighbours across the habitat.
+	var start_x := home.x + 10.0 + absi(id.md5_text().hash()) % int(maxf(1.0, home.y - home.x - 20.0))
 	view.setup(start_x, ground_top + 6.0, ground_top - 26.0, home.x, home.y, id.hash())
 	_fit_view(view)
 	_views[id] = view

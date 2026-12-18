@@ -57,7 +57,7 @@ func sync() -> void:
 		head_color = Color("f4efe6") if shape == &"griffin" else Color(0, 0, 0, 0)
 		if c.sick:
 			body_color = body_color.lerp(SICK_TINT, 0.45)
-	var spread := absi(creature_id.hash()) % 9 - 4
+	var spread := absi(creature_id.md5_text().hash()) % 9 - 4
 	match c.activity:
 		Enums.Activity.BATHE:
 			target_x = pond_x + spread
