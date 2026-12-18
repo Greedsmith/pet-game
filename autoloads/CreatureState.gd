@@ -7,6 +7,8 @@ signal creature_changed(id: String)
 signal stage_changed(id: String, from_stage: int, to_stage: int)
 signal fed(id: String, food_id: StringName)
 signal petted(id: String)
+## The creature shown in the focus panel changed ("" = none).
+signal focus_changed(id: String)
 
 ## Above this hunger a creature turns food down.
 const FULL_AT: float = 95.0
@@ -18,12 +20,26 @@ const PET_COOLDOWN: float = 30.0
 const PET_BOND: float = 1.0
 const FEED_BOND: float = 0.5
 const MAX_NAME_LENGTH: int = 24
+## Care actions the focus panel offers (its Info button is always there).
+const CARE_ACTIONS: Array[StringName] = [&"feed", &"pet"]
 
 var creatures: Dictionary[String, CreatureInstance] = {}
+## The creature you're looking after (game design §3.2): the last one you
+## clicked or picked, and every newborn. "" until the first hatch.
+var focus_id: String = ""
 
 
 func reset() -> void:
 	creatures.clear()
+	focus_id = ""
+
+
+## Shows `id` in the focus panel. Unknown ids are ignored.
+func focus(id: String) -> void:
+	if id == focus_id or (id != "" and not creatures.has(id)):
+		return
+	focus_id = id
+	focus_changed.emit(id)
 
 
 func get_creature(id: String) -> CreatureInstance:
@@ -48,6 +64,8 @@ func add_from_egg(egg: EggInstance) -> CreatureInstance:
 	c.name = suggest_name(egg.species_id)
 	creatures[c.id] = c
 	creature_added.emit(c.id)
+	# A newborn needs you most: it takes over the focus panel.
+	focus(c.id)
 	return c
 
 
@@ -179,7 +197,7 @@ func to_save() -> Dictionary:
 	var list: Array[Dictionary] = []
 	for id: String in ids():
 		list.append(creatures[id].to_dict())
-	return {"creatures": list}
+	return {"creatures": list, "focus": focus_id}
 
 
 func from_save(d: Dictionary) -> void:
@@ -190,3 +208,8 @@ func from_save(d: Dictionary) -> void:
 			var c := CreatureInstance.from_dict(entry)
 			if c.id != "":
 				creatures[c.id] = c
+	var saved_focus := str(d.get("focus", ""))
+	focus_id = saved_focus if creatures.has(saved_focus) else ""
+	# Saves from before the focus panel: look after the first creature.
+	if focus_id == "" and not creatures.is_empty() and not d.has("focus"):
+		focus_id = ids()[0]

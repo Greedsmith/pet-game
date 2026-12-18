@@ -6,7 +6,9 @@ extends Node
 ## Until SettingsState exists (M1+), options come from the command line, after `--`:
 ##   --scale=N          physical pixels per art pixel (default: from the screen)
 ##   --zoom=N           art zoom on top of the screen's own scale (default 2)
-##   --height=N         strip height in art pixels (default 80)
+##   --height=N         strip height in art pixels (default 96: the bar plus
+##                      the focus panel rising above it)
+##   --name-tags=hover  creatures' name tags only on hover (default: always)
 ##   --width=F          strip width as a fraction of the monitor (default 1.0)
 ##   --edge=top|bottom  which edge of the monitor (default bottom)
 ##   --screen=N         monitor index (default: the primary monitor)
@@ -23,7 +25,7 @@ extends Node
 signal layout_changed
 signal strip_mode_changed(click_through: bool)
 
-const DEFAULT_HEIGHT_ART: int = 80
+const DEFAULT_HEIGHT_ART: int = 96
 const DEFAULT_ZOOM: int = 2
 const FPS_ACTIVE: int = 30
 ## M0: 12 instead of 20 saves about a fifth of the CPU; pixel art animates at 6–12 fps.

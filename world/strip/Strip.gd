@@ -1,13 +1,16 @@
 extends Node2D
 ## The desktop strip (main scene): the ground band, the incubator, the
-## creatures, the care bar, and the Journal book in the bottom-left corner.
+## creatures with their name tags, the focus panel at the right end (game
+## design §3.2), and the Journal book in the bottom-left corner.
 ##
-## Mouse: click a creature to pet it and open its care bar (feed, Journal);
-## right-click a creature to open the care bar without petting. Click a ready
-## egg to hatch it, the book to open or close the Journal, and the ground to
-## close the care bar. In click-through mode only the book takes clicks;
-## clicking it switches back. With `-- --debug` (or `--m0-panel`) the
-## right mouse button on the ground shows the diagnostics panel, and
+## Mouse: click a creature to pet it and look after it in the focus panel;
+## right-click to look after it without petting. On the panel: the rune
+## buttons care for that creature, a hotbar slot picks the food that Feed
+## uses (or drag it onto any creature), and clicking the screen pets it (or
+## hatches the egg). Click a ready egg in the nest to hatch it, and the book
+## to open or close the Journal. In click-through mode only the book takes
+## clicks; clicking it switches back. With `-- --debug` (or `--m0-panel`)
+## the right mouse button on the ground shows the diagnostics panel, and
 ## `-- --journal` opens the Journal at start (testing).
 ##
 ## This is a view: it reads State and calls State methods, never the reverse.
@@ -17,10 +20,11 @@ const GROUND_HEIGHT: int = 22
 const PASSTHROUGH_INTERVAL: float = 0.25
 const HANDLE_RECT := Rect2(3, 0, 10, 12)  # y is set from the ground line
 const INCUBATOR_X: float = 28.0
-## Creatures walk from here to the right edge (clear of the book and nest).
+## Creatures walk from here to the focus panel (clear of the book and nest).
 const WALK_LEFT: float = 40.0
-## The care bar closes after this long without the pointer on it or its creature.
-const CARE_BAR_SECONDS: float = 6.0
+## Gap between the walking area and the focus panel, and the panel's margin.
+const PANEL_GAP: float = 3.0
+const PANEL_MARGIN := Vector2(2, 1)
 const GRASS := Color("6fae4f")
 const GRASS_DARK := Color("4f8a3c")
 const SOIL := Color("8a5a3b")
@@ -33,37 +37,40 @@ var clicks_ground: int = 0
 
 var _views: Dictionary[String, CreatureView] = {}
 var _incubator: IncubatorView
-var _care: CareBar
-var _panel: M0Panel
+var _focus: FocusPanel
+var _debug_panel: M0Panel
 var _journal: JournalWindow
 var _handle: Rect2 = HANDLE_RECT
 var _handle_hovered: bool = false
 var _passthrough_timer: float = 0.0
-var _care_idle: float = 0.0
 var _debug: bool = false
+## An item being dragged from the hotbar (&"" when not dragging).
+var _drag_item: StringName = &""
+var _tags_on_hover: bool = false
 
 
 func _ready() -> void:
 	_debug = WindowManager.options.has("debug") or WindowManager.options.has("m0-panel")
+	_tags_on_hover = WindowManager.options.get("name-tags", "") == "hover"
 	_incubator = IncubatorView.new()
 	add_child(_incubator)
-	_care = CareBar.new()
-	_care.visible = false
-	_care.z_index = 10
-	add_child(_care)
-	_panel = M0Panel.new()
-	_panel.strip = self
-	_panel.visible = WindowManager.options.has("m0-panel")
-	_panel.z_index = 20
-	add_child(_panel)
+	_focus = FocusPanel.new()
+	_focus.z_index = 10
+	add_child(_focus)
+	_debug_panel = M0Panel.new()
+	_debug_panel.strip = self
+	_debug_panel.visible = WindowManager.options.has("m0-panel")
+	_debug_panel.z_index = 20
+	add_child(_debug_panel)
 	_journal = JournalWindow.new()
 	_journal.name = "Journal"
 	add_child(_journal)
 	CreatureState.creature_added.connect(_add_view)
 	CreatureState.creature_changed.connect(_on_creature_changed)
 	CreatureState.stage_changed.connect(_on_stage_changed)
-	CreatureState.petted.connect(func(id: String) -> void: _view_of(id, func(v: CreatureView) -> void: v.poke()))
-	CreatureState.fed.connect(func(id: String, _food: StringName) -> void: _view_of(id, func(v: CreatureView) -> void: v.react(&"eat")))
+	CreatureState.focus_changed.connect(_on_focus_changed)
+	CreatureState.petted.connect(func(id: String) -> void: _react(id, &"pet"))
+	CreatureState.fed.connect(func(id: String, _food: StringName) -> void: _react(id, &"eat"))
 	EggState.egg_hatched.connect(_on_hatched)
 	SaveManager.loaded.connect(func(_source: String) -> void: _rebuild_views())
 	WindowManager.layout_changed.connect(_layout)
@@ -76,16 +83,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_hover()
-	if _care.visible:
-		var view: CreatureView = _views.get(_care.creature_id, null)
-		if view == null:
-			_select("")
-		else:
-			var box := view.hitbox()
-			_care.place(Vector2(view.position.x, box.position.y - 3.0), WindowManager.virtual_size.x)
-			_care_idle = 0.0 if view.hovered or _care.hovered_index >= 0 else _care_idle + delta
-			if _care_idle >= CARE_BAR_SECONDS:
-				_select("")
+	if _drag_item != &"":
+		queue_redraw()
 	_passthrough_timer += delta
 	if _passthrough_timer >= PASSTHROUGH_INTERVAL:
 		_passthrough_timer = 0.0
@@ -96,12 +95,16 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
-	if mb == null or not mb.pressed:
+	if mb == null:
 		return
 	# Wheel and side buttons arrive as button presses too; only clicks count.
 	if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 		return
 	var at := get_local_mouse_position()
+	if not mb.pressed:
+		if mb.button_index == MOUSE_BUTTON_LEFT and _drag_item != &"":
+			_drop_item(at)
+		return
 	get_viewport().set_input_as_handled()
 	if _handle.has_point(at):
 		if WindowManager.click_through:
@@ -111,25 +114,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if WindowManager.click_through:
 		return
-	var button := _care.button_at(at)
-	if button >= 0:
-		_on_care_button(_care.action(button))
+	var hit := _focus.action_at(at)
+	if not hit.is_empty():
+		_on_panel_click(hit, mb.button_index)
 		return
 	var view := _view_at(at)
 	if view != null:
 		clicks_creature += 1
 		if mb.button_index == MOUSE_BUTTON_LEFT and not CreatureState.pet(view.creature_id):
 			view.poke()  # still a heart, even when it didn't count
-		_select(view.creature_id)
+		CreatureState.focus(view.creature_id)
 		return
 	if _incubator.hitbox().has_point(at):
 		if _incubator.is_ready_to_hatch():
 			EggState.hatch(_incubator.egg_id())
 		return
 	clicks_ground += 1
-	_select("")
 	if mb.button_index == MOUSE_BUTTON_RIGHT and _debug:
-		_panel.visible = not _panel.visible
+		_debug_panel.visible = not _debug_panel.visible
 
 
 func _draw() -> void:
@@ -142,6 +144,9 @@ func _draw() -> void:
 	for x: int in range(0, int(width), 5):
 		draw_rect(Rect2(x, ground_top - 1 - (x % 2), 1, 1 + (x % 2)), GRASS_DARK)
 	_draw_handle()
+	if _drag_item != &"":
+		var at := get_local_mouse_position()
+		PixelIcons.draw_item(self, _drag_item, at - Vector2(4, 8))
 	if show_outline and WindowManager.virtual_polygon.size() >= 2:
 		var closed := WindowManager.virtual_polygon.duplicate()
 		closed.append(closed[0])
@@ -168,13 +173,19 @@ func _layout() -> void:
 	ground_top = size.y - GROUND_HEIGHT
 	_handle = Rect2(HANDLE_RECT.position.x, size.y - HANDLE_RECT.size.y - 3, HANDLE_RECT.size.x, HANDLE_RECT.size.y)
 	_incubator.position = Vector2(INCUBATOR_X, ground_top + 6.0)
+	_focus.position = Vector2(size.x - FocusPanel.SIZE.x - PANEL_MARGIN.x, size.y - FocusPanel.SIZE.y - PANEL_MARGIN.y).round()
 	for view: CreatureView in _views.values():
 		view.ground_y = ground_top + 6.0
 		view.sky_y = ground_top - 26.0
-		view.set_bounds(WALK_LEFT, size.x - 4.0)
-	_panel.position = Vector2(18, 2)
-	_panel.reset_size()
+		view.set_bounds(WALK_LEFT, _walk_right())
+	_debug_panel.position = Vector2(18, 2)
+	_debug_panel.reset_size()
 	queue_redraw()
+
+
+## The walking area ends just before the focus panel.
+func _walk_right() -> float:
+	return _focus.position.x - PANEL_GAP
 
 
 # =============================================================================
@@ -185,10 +196,10 @@ func _rebuild_views() -> void:
 	for view: CreatureView in _views.values():
 		view.queue_free()
 	_views.clear()
-	_select("")
 	for id: String in CreatureState.ids():
 		_add_view(id)
 	_incubator.sync()
+	_on_focus_changed(CreatureState.focus_id)
 
 
 func _add_view(id: String) -> void:
@@ -197,12 +208,13 @@ func _add_view(id: String) -> void:
 		return
 	var view := CreatureView.new()
 	view.creature_id = id
+	view.tag_mode = PlaceholderCreature.TagMode.HOVER if _tags_on_hover else PlaceholderCreature.TagMode.ALWAYS
+	view.focused = id == CreatureState.focus_id
 	view.sync()
 	add_child(view)
-	move_child(view, _care.get_index())
-	var size := Vector2(WindowManager.virtual_size)
+	move_child(view, _focus.get_index())
 	var start_x := WALK_LEFT + 30.0 + absi(id.hash() % 200)
-	view.setup(start_x, ground_top + 6.0, ground_top - 26.0, WALK_LEFT, size.x - 4.0, id.hash())
+	view.setup(start_x, ground_top + 6.0, ground_top - 26.0, WALK_LEFT, _walk_right(), id.hash())
 	_views[id] = view
 
 
@@ -214,8 +226,18 @@ func _view_of(id: String, action: Callable) -> void:
 
 func _on_creature_changed(id: String) -> void:
 	_view_of(id, func(v: CreatureView) -> void: v.sync())
-	if _care.visible and _care.creature_id == id:
-		_care.sync()
+	if id == _focus.creature_id:
+		_focus.sync()
+
+
+## A heart (&"pet") or a hop with crumbs (&"eat"), on the strip and the panel.
+func _react(id: String, kind: StringName) -> void:
+	_view_of(id, func(v: CreatureView) -> void:
+		if kind == &"pet":
+			v.poke()
+		else:
+			v.react(kind))
+	_focus.react(id, kind)
 
 
 func _on_stage_changed(id: String, _from: int, to: int) -> void:
@@ -231,35 +253,78 @@ func _on_hatched(_egg_id: String, creature_id: String) -> void:
 	if not _views.has(creature_id):
 		_add_view(creature_id)
 	_view_of(creature_id, func(v: CreatureView) -> void:
-		v.setup(WALK_LEFT, ground_top + 6.0, ground_top - 26.0, WALK_LEFT, WindowManager.virtual_size.x - 4.0, creature_id.hash())
+		v.setup(WALK_LEFT, ground_top + 6.0, ground_top - 26.0, WALK_LEFT, _walk_right(), creature_id.hash())
 		v.react(&"hatch")
 		v.float_text("Hi! I'm %s" % v.display_name))
-	_select(creature_id)
 
 
-func _select(id: String) -> void:
+func _on_focus_changed(id: String) -> void:
 	for view: CreatureView in _views.values():
-		view.selected = view.creature_id == id
-	_care.creature_id = id
-	_care.visible = id != ""
-	_care.hovered_index = -1
-	_care_idle = 0.0
-	if id != "":
-		_care.sync()
-		_care.queue_redraw()
+		view.focused = view.creature_id == id
+	if id != _focus.creature_id:
+		_focus.show_creature(id)
 
 
-func _on_care_button(action: StringName) -> void:
-	var id := _care.creature_id
-	if action == &"journal":
-		_toggle_journal(id, true)
-		return
-	var result := CreatureState.feed(id, action)
-	if result == &"full":
+# =============================================================================
+# The focus panel
+# =============================================================================
+
+func _on_panel_click(hit: Dictionary, button: MouseButton) -> void:
+	var id := _focus.creature_id
+	match hit["kind"]:
+		&"button":
+			if button == MOUSE_BUTTON_LEFT and _focus.is_enabled(hit["action"]):
+				_do_action(id, hit["action"])
+		&"slot":
+			var index: int = hit["index"]
+			var item := _focus.hotbar_items()[index]
+			if item != &"":
+				_focus.selected_slot = index
+				if button == MOUSE_BUTTON_LEFT:
+					_drag_item = item
+		&"screen":
+			if id != "":
+				if button == MOUSE_BUTTON_LEFT and not CreatureState.pet(id):
+					_react(id, &"pet")
+			elif _incubator.is_ready_to_hatch():
+				EggState.hatch(_incubator.egg_id())
+
+
+func _do_action(id: String, action: StringName) -> void:
+	match action:
+		&"info":
+			_toggle_journal(id, true)
+		&"pet":
+			if not CreatureState.pet(id):
+				_react(id, &"pet")  # still a heart, even when it didn't count
+		&"feed":
+			_feed(id, _focus.selected_item())
+
+
+func _feed(id: String, item: StringName) -> void:
+	if ContentDB.get_food(item) == null:
+		item = CreatureState.best_food_for(id)
+	if CreatureState.feed(id, item) == &"full":
 		_view_of(id, func(v: CreatureView) -> void:
 			v.react(&"refuse")
 			v.float_text("Not hungry"))
-	_care_idle = 0.0
+		_focus.react(id, &"refuse")
+
+
+## Releasing a dragged hotbar item: on a creature (strip or panel screen), it
+## feeds that creature.
+func _drop_item(at: Vector2) -> void:
+	var item := _drag_item
+	_drag_item = &""
+	queue_redraw()
+	var target := ""
+	var view := _view_at(at)
+	if view != null:
+		target = view.creature_id
+	elif _focus.action_at(at).get("kind", &"") == &"screen":
+		target = _focus.creature_id
+	if target != "" and ContentDB.get_food(item) != null:
+		_feed(target, item)
 
 
 func _toggle_journal(creature_id: String, keep_open: bool = false) -> void:
@@ -276,12 +341,12 @@ func _toggle_journal(creature_id: String, keep_open: bool = false) -> void:
 func _update_hover() -> void:
 	var inside := WindowManager.is_mouse_inside() or not WindowManager.enabled
 	var at := get_local_mouse_position()
-	var button := _care.button_at(at) if inside else -1
-	_care.hovered_index = button
-	var hovered: CreatureView = _view_at(at) if inside and button < 0 else null
+	_focus.hover(at, inside)
+	var on_panel := inside and _focus.rect().has_point(at)
+	var hovered: CreatureView = _view_at(at) if inside and not on_panel else null
 	for view: CreatureView in _views.values():
 		view.hovered = view == hovered
-	_incubator.hovered = inside and hovered == null and button < 0 and _incubator.hitbox().has_point(at)
+	_incubator.hovered = inside and hovered == null and not on_panel and _incubator.hitbox().has_point(at)
 	var on_handle := inside and _handle.has_point(at)
 	if on_handle != _handle_hovered:
 		_handle_hovered = on_handle
@@ -289,13 +354,11 @@ func _update_hover() -> void:
 
 
 func _send_passthrough() -> void:
-	var rects: Array[Rect2] = [_incubator.hitbox()]
+	var rects: Array[Rect2] = [_incubator.hitbox(), _focus.rect()]
 	for view: CreatureView in _views.values():
 		rects.append(view.hitbox())
-	if _care.visible:
-		rects.append(_care.rect())
-	if _panel.visible:
-		rects.append(_panel.get_rect())
+	if _debug_panel.visible:
+		rects.append(_debug_panel.get_rect())
 	WindowManager.update_passthrough(ground_top, rects, _handle)
 
 
@@ -310,6 +373,6 @@ func _view_at(at: Vector2) -> CreatureView:
 ## Click-through mode keeps everything visible; only the book takes clicks.
 func _on_strip_mode_changed(click_through: bool) -> void:
 	if click_through:
-		_panel.visible = false
-		_select("")
+		_debug_panel.visible = false
+		_drag_item = &""
 	queue_redraw()

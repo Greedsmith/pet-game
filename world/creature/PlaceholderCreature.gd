@@ -7,6 +7,10 @@ extends Node2D
 
 signal clicked(creature: PlaceholderCreature)
 
+## Name tags (game design §3.1): always shown like stream avatars, only on
+## hover, or never (the focus panel's copy).
+enum TagMode { NONE, HOVER, ALWAYS }
+
 const ANIM_FPS: float = 6.0
 const HOP_SECONDS: float = 0.45
 const HEART_SECONDS: float = 1.2
@@ -29,15 +33,22 @@ var hovered: bool = false:
 		if value != hovered:
 			hovered = value
 			queue_redraw()
-## Selected creatures stand still (the care bar is above them).
-var selected: bool = false
+## The creature in the focus panel: its name tag is gold.
+var focused: bool = false:
+	set(value):
+		if value != focused:
+			focused = value
+			queue_redraw()
+var tag_mode: TagMode = TagMode.ALWAYS
+## Stops walking (it still faces and blinks).
+var stand_still: bool = false
 ## &"" or &"hungry" / &"sad": a thought bubble above the head.
 var status_icon: StringName = &"":
 	set(value):
 		if value != status_icon:
 			status_icon = value
 			queue_redraw()
-## Shown under the name on hover, e.g. "Child".
+## Shown after the name on hover, e.g. "Child".
 var subtitle: String = ""
 
 var _x: float = 0.0
@@ -116,7 +127,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if _pause_left > 0.0:
 		_pause_left -= delta
-	elif not hovered and not selected:
+	elif not hovered and not stand_still:
 		_x += _dir * speed * delta
 		if _x <= min_x or _x >= max_x:
 			_x = clampf(_x, min_x, max_x)
@@ -150,7 +161,7 @@ func _place() -> void:
 func _draw() -> void:
 	var w := body_size.x
 	var h := body_size.y
-	var walking := _pause_left <= 0.0 and not hovered and not selected
+	var walking := _pause_left <= 0.0 and not hovered and not stand_still
 	var bob := 1 if walking and _frame % 2 == 1 else 0
 	var facing := 1 if _dir > 0.0 else -1
 	var outline := body_color.darkened(0.55)
@@ -186,15 +197,19 @@ func _draw() -> void:
 	_draw_details(w, h, bob, facing, outline)
 	if _react_left > 0.0:
 		_draw_reaction(h)
+	if tag_mode == TagMode.NONE:
+		return
 	var font := ThemeDB.fallback_font
+	var tag_shown := tag_mode == TagMode.ALWAYS or hovered
 	if _float_left > 0.0:
 		var rise := (FLOAT_TEXT_SECONDS - _float_left) * 2.0
 		_draw_text(font, Vector2(-40, -h - 9 - rise), _float_text, Color("ffe08a"))
-	elif hovered:
-		var label := display_name if subtitle == "" else "%s · %s" % [display_name, subtitle]
-		_draw_text(font, Vector2(-40, -h - 9), label, Color.WHITE)
-	elif status_icon != &"" and _heart_left <= 0.0:
-		_draw_bubble(Vector2(0 if facing > 0 else -2, -h - 14))
+	elif tag_shown:
+		var label := display_name if not hovered or subtitle == "" else "%s · %s" % [display_name, subtitle]
+		_draw_text(font, Vector2(-40, -h - 9), label, Color("ffd257") if focused else Color.WHITE)
+	if status_icon != &"" and _heart_left <= 0.0 and _float_left <= 0.0 and not hovered:
+		# Above the name tag when there is one.
+		_draw_bubble(Vector2(0 if facing > 0 else -2, -h - (25 if tag_shown else 14)))
 
 
 ## Extra parts drawn over the body (horns, wings); subclasses add them.
