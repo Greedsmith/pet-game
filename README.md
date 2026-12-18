@@ -2,7 +2,7 @@
 
 A cozy desktop-pet idle game made in Godot. A small sanctuary of mythological creatures lives in a strip along the bottom of your screen while you work. You hatch eggs, raise each creature from egg to elder, grow mythic plants, and (if you like) breed lineages with rare elements, aspects and colors. When you close the game, everything pauses until you're back.
 
-**Status:** milestone **M0** (the strip-window test) is built: a transparent, always-on-top, click-through strip with placeholder creatures and a diagnostics panel. Results are in [DECISIONS.md](DECISIONS.md). No game systems yet; M1 is next.
+**Status:** milestone **M0** (the strip-window test) is done: a transparent, always-on-top, click-through strip with placeholder creatures and a diagnostics panel works on Ubuntu GNOME (Wayland, through XWayland). Results are in [DECISIONS.md](DECISIONS.md). No game systems yet; M1 (the vertical slice) is next.
 
 ## Docs
 - [Game design](docs/game-design.md): pillars, creature roster, life stages, variants, breeding, garden, roadmap

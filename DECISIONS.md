@@ -109,7 +109,7 @@ These are in [docs/questions.md](docs/questions.md) (F1–F6). F5 is answered; f
 |---|---|---|
 | **Workspaces** | GNOME keeps windows on one workspace (`workspaces-only-on-primary`), so switching workspaces leaves the strip behind | GNOME accepts a request to show it on every workspace (`_NET_WM_STATE_STICKY`), but Godot can't send one. **Add a small Linux/X11 helper** (a GDExtension, in M1), and **apply it from `tools/m0_try.sh`** until then |
 | **Dock and Alt-Tab** | The strip is a normal window, so it shows in the dock and Alt-Tab | GNOME accepts `_NET_WM_STATE_SKIP_TASKBAR` and `SKIP_PAGER`; the same helper sends them |
-| **Keyboard focus** | Godot reports its no-focus flag as set, but sets no `WM_HINTS`, which X11 reads as "accepts focus". GNOME gave the strip focus when it opened, and **clicking it took focus from what you were typing (your check 3)** | The helper sets the ICCCM input hint to False. GNOME accepts it (tested); `tools/m0_try.sh` now applies it. **Re-check 3 by hand** |
+| **Keyboard focus** | Godot reports its no-focus flag as set, but sets no `WM_HINTS`, which X11 reads as "accepts focus". GNOME gave the strip focus when it opened, and **clicking it took focus from what you were typing (your check 3)** | The helper sets the ICCCM input hint to False. GNOME accepts it, and your re-check passed: typing continues after clicking a creature |
 | **Strip vanished once (your check 4)** | Most likely minimised: with keyboard focus, a shortcut like Super+H minimises it, and with no dock or Alt-Tab entry nothing brings it back. Godot's "minimise/maximise disabled" flags don't change what GNOME allows on X11, and Godot's un-minimise call alone doesn't work either | 1. Without focus, shortcuts never reach the strip. 2. **A guard in `WindowManager`** checks every 3 s and puts the strip back if it's minimised, maximised, moved or resized. Un-minimising needs an activation request (`window_move_to_foreground()`); tested: back within about a second, without taking focus |
 | **Native Wayland** | Runs and draws, but GNOME ignores the requested position, and nothing can keep it on top | Keep **pinning X11** (decided in planning; now confirmed) |
 
@@ -150,11 +150,11 @@ RSS reads 181 MB for Compatibility, but that counts shared graphics-driver libra
 |---|---|---|
 | 1 | Stays on top while you click and maximise other windows | ✅ |
 | 2 | Empty area above the grass passes clicks through; grass and creatures catch them | ✅ |
-| 3 | Clicking a creature leaves keyboard focus where it was | ❌ You couldn't keep typing. Fixed with the input hint (above); **to re-check** |
+| 3 | Clicking a creature leaves keyboard focus where it was | ❌ at first: you couldn't keep typing. ✅ after the input-hint fix (re-checked) |
 | 4 | Comes along when you switch workspace | ✅ It also vanished once and you couldn't reproduce it; most likely a minimise (above), now guarded |
 | 5 | Absent from the dock and Alt-Tab | ✅ Absent from the dock (Alt-Tab not reported) |
 | 6 | Crisp pixels | ✅ |
 | 7 | Click-through mode: only the egg takes clicks; clicking it switches back | ✅ |
 | 8 | Fullscreen video | The strip doesn't cover the video; the video shrinks so both stay visible. Fine as it is |
 
-**M0 is done** once check 3 passes. Everything else on the M0 list works on this machine.
+**M0 is done (2026-12-18).** Every check passes on this machine, with the three X11 fixes applied from outside; M1 builds them into the game as a GDExtension.
